@@ -12,6 +12,8 @@ This checks that the tabular data, browser records, seeds, paired conditions and
 
 ## Reconstruct a published result
 
+Start with the [wave notebook](wave.ipynb) or [open it in Colab](https://colab.research.google.com/github/101yang101/zero-shot-noise2noise/blob/main/experiments/wave.ipynb). It derives an exact failure case, checks a displacement control and visualizes the error. The notebook uses Matplotlib in addition to the packages below. Its default path replays the released networks on CPU. Enable `REFIT` to train from scratch.
+
 The image data and the 42 parameter sets behind the interactive comparisons are included. Each parameter set belongs to one observation. The trained networks are useful for checking the displayed results on those observations.
 
 For the Python experiments, use an isolated environment. We used Python 3.12 with the versions in [requirements.txt](requirements.txt). Install the appropriate PyTorch build for your platform from [PyTorch](https://pytorch.org/get-started/locally/) if necessary.
@@ -69,7 +71,7 @@ Adam starts at 0.001 with default moment parameters. StepLR halves the rate afte
 
 * RGB values lie in [0, 1]. Gaussian σ is measured in eight-bit units. The benchmark and gallery clip Gaussian observations before fitting. Poisson observations are drawn as Poisson(λx)/λ and remain unbounded during fitting.
 * The probe keeps Gaussian observations unbounded to preserve the specified noise covariance. The five aligned conditions mix white noise and an independent draw shared by four pixels. The respective variance fractions are 1 − ρ and ρ. The sixth condition shifts the fully shared field one pixel along both axes, with periodic wraparound. The sampling grid and the reference never move.
-* Input and output scores use clipped floating-point RGB values. PSNR is −10 log₁₀(MSE) for unit range. SSIM uses valid 11 × 11 separable Gaussian windows with standard deviation 1.5, population moments and constants 0.01² and 0.03². We average windows and channels, then give each image equal weight. Display assets are rounded to eight bits only after scoring.
+* Input and output scores use clipped floating-point RGB values. PSNR is −10 log₁₀(MSE) for unit range. SSIM uses valid 11 × 11 separable Gaussian windows with standard deviation 1.5, population moments and constants 0.01² and 0.03². We average windows and channels, then give each image equal weight. Display assets are rounded to eight bits only after scoring. For the optional error maps in Figure 5, we take absolute differences between those displayed bytes and the reference, divide by 255 and average RGB channels. A fixed ramp saturates at 0.20. The accompanying MAE averages all values without saturating them. The notebook uses the corresponding floating-point arrays before rounding.
 * Within each print and trial, the six probe conditions share the underlying noise draws and initialization. Figures average the three trials of each print before computing the sample standard deviation across the six print means. The displayed images always use trial 1 (index 0). The probe is a controlled example of spatial dependence. It cannot characterize all camera noise.
 
 ### Files and provenance

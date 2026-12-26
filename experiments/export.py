@@ -29,6 +29,18 @@ def save_lossless(pic, dest):
         assert Image.open(dest).convert('RGB').tobytes()==pic.convert('RGB').tobytes()
 
 
+def error_map(reference, image):
+    """Show the mean absolute difference of the eight-bit RGB images in Fig. 5."""
+    # Fixed, increasing luminance from zero to 0.20. Larger errors saturate.
+    colors = np.array([[16, 26, 48], [73, 48, 104], [150, 60, 90],
+                       [224, 116, 63], [255, 231, 143]])
+    err = np.abs(np.asarray(reference, dtype=np.float64) -
+                 np.asarray(image, dtype=np.float64)).mean(axis=2) / 255.
+    levels = np.linspace(0., .2, len(colors))
+    display = np.stack([np.interp(err, levels, c) for c in colors.T], axis=2)
+    return Image.fromarray(np.rint(display).astype('uint8')), round(float(err.mean()), 8)
+
+
 def crop64(im, center, size):
     x,y=center
     offset=size//2
@@ -104,6 +116,11 @@ def main():
         for end, code in [('input','in'), ('output','out')]:
             im=Image.open(path.parent/(end+'.png')).convert('RGB')
             save_lossless(im,MEDIA/(stem+'-'+code+'.webp'))
+            if g=='probe':
+                ref = Image.open(MEDIA/'details'/(name+'.png')).convert('RGB')
+                field, score = error_map(ref, im)
+                save_lossless(field,MEDIA/(stem+'-'+code+'-error.webp'))
+                d[code+'_mae_8bit'] = score
             if g=='gallery' and name=='wave' and code=='in':
                 shots['noisy']=pack(crop64(im, PRINTS[0]['detail_center'],32))
         if (g=='gallery' and name=='wave') or (g=='probe' and name=='wave' and condition in (0,4,5)):
