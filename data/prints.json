@@ -1,0 +1,140 @@
+[
+  {
+    "id": "wave",
+    "name": "The Great Wave",
+    "title": "Under the Wave off Kanagawa",
+    "artist": "Katsushika Hokusai",
+    "date": "ca. 1830–32",
+    "met_id": 45434,
+    "accession": "JP1847",
+    "credit": "H. O. Havemeyer Collection, Bequest of Mrs. H. O. Havemeyer, 1929",
+    "object": "https://www.metmuseum.org/art/collection/search/45434",
+    "source": "https://images.metmuseum.org/CRDImages/as/original/DP130155.jpg",
+    "source_sha256": "530cef0c7f4b516e5a0aea566cbf2616711bfde0d2e341bb94b14756094d682a",
+    "crop": [
+      438,
+      135,
+      3798,
+      2007
+    ],
+    "detail_center": [
+      416,
+      180
+    ]
+  },
+  {
+    "id": "fuji",
+    "name": "Red Fuji",
+    "title": "South Wind, Clear Sky",
+    "artist": "Katsushika Hokusai",
+    "date": "ca. 1830–32",
+    "met_id": 55736,
+    "accession": "JP2960",
+    "credit": "Henry L. Phillips Collection, Bequest of Henry L. Phillips, 1939",
+    "object": "https://www.metmuseum.org/art/collection/search/55736",
+    "source": "https://images.metmuseum.org/CRDImages/as/original/DP141053.jpg",
+    "source_sha256": "21b8bde354f9f8a09e7b000bc9447a4a1a3bca30a585bf7b345f0680a7d25ee5",
+    "crop": [
+      580,
+      218,
+      3783,
+      2003
+    ],
+    "detail_center": [
+      832,
+      156
+    ]
+  },
+  {
+    "id": "wheel",
+    "name": "Onden",
+    "title": "The Waterwheel at Onden",
+    "artist": "Katsushika Hokusai",
+    "date": "ca. 1830–32",
+    "met_id": 56242,
+    "accession": "JP2967",
+    "credit": "Henry L. Phillips Collection, Bequest of Henry L. Phillips, 1939",
+    "object": "https://www.metmuseum.org/art/collection/search/56242",
+    "source": "https://images.metmuseum.org/CRDImages/as/original/DP141060.jpg",
+    "source_sha256": "a02676d6b97a15d280e27e62f9a92b376dfa02ea118513a227e07ed28722f34b",
+    "crop": [
+      415,
+      511,
+      3775,
+      2383
+    ],
+    "detail_center": [
+      200,
+      298
+    ]
+  },
+  {
+    "id": "wind",
+    "name": "Ejiri",
+    "title": "Ejiri in Suruga Province",
+    "artist": "Katsushika Hokusai",
+    "date": "ca. 1830–32",
+    "met_id": 55735,
+    "accession": "JP2953",
+    "credit": "Henry L. Phillips Collection, Bequest of Henry L. Phillips, 1939",
+    "object": "https://www.metmuseum.org/art/collection/search/55735",
+    "source": "https://images.metmuseum.org/CRDImages/as/original/DP141046.jpg",
+    "source_sha256": "92e3782a762229159d0276faa8e31008f8cc43ee3da37ae0580a4c91806ff5c5",
+    "crop": [
+      520,
+      475,
+      3757,
+      2278
+    ],
+    "detail_center": [
+      613,
+      322
+    ]
+  },
+  {
+    "id": "bay",
+    "name": "Tago Bay",
+    "title": "Tago Bay near Ejiri on the Tōkaidō",
+    "artist": "Katsushika Hokusai",
+    "date": "ca. 1830–32",
+    "met_id": 55228,
+    "accession": "JP1288",
+    "credit": "Rogers Fund, 1922",
+    "object": "https://www.metmuseum.org/art/collection/search/55228",
+    "source": "https://images.metmuseum.org/CRDImages/as/original/DP141000.jpg",
+    "source_sha256": "e21b7e0e8ac39dd45567faab2ce2f6035a12cb56b758274c2d691dab5bbfc9f3",
+    "crop": [
+      510,
+      119,
+      3758,
+      1929
+    ],
+    "detail_center": [
+      240,
+      158
+    ]
+  },
+  {
+    "id": "fisher",
+    "name": "Kajikazawa",
+    "title": "Kajikazawa in Kai Province",
+    "artist": "Katsushika Hokusai",
+    "date": "ca. 1830–32",
+    "met_id": 56727,
+    "accession": "JP2581",
+    "credit": "The Howard Mansfield Collection, Purchase, Rogers Fund, 1936",
+    "object": "https://www.metmuseum.org/art/collection/search/56727",
+    "source": "https://images.metmuseum.org/CRDImages/as/original/DP140973.jpg",
+    "source_sha256": "d1446f7b48a2d685e1456fca5a2e3e484d9b658db53d8c338dcf0d8e0bbd34ed",
+    "crop": [
+      591,
+      117,
+      3794,
+      1902
+    ],
+    "detail_center": [
+      540,
+      328
+    ]
+  }
+]
