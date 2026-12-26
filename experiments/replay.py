@@ -5,8 +5,10 @@ The released frames display 8-bit RGB. The CSV scores use the float predictions.
 """
 from __future__ import annotations
 import argparse
+from base64 import b64decode
 import csv
 import hashlib
+import json
 from pathlib import Path
 
 import numpy as np
@@ -52,7 +54,7 @@ def replay(job):
     return x, y, pred
 
 
-def check(job, row):
+def check(job, row, display=None):
     x,y,pred = replay(job)
     digest = hashlib.sha256(rgb(x).tobytes()).hexdigest()
     assert row['rgb_sha256'] == digest, f"Reference changed for {job.key}"
@@ -74,8 +76,41 @@ def check(job, row):
         # Float roundoff near n+0.5 can change a channel by a single code value.
         assert diff.max() <= (kind=='out') and diff.mean() < 0.0005, job.key
         changed += np.count_nonzero(diff)
+    if job.group == 'probe':
+        # The figure uses the displayed bytes. The PSNR above uses full precision.
+        reference = rgb(x).astype('int16')
+        colors = np.array([[16,26,48],[73,48,104],[150,60,90],[224,116,63],[255,231,143]])
+        for k in ['in','out']:
+            frame = np.asarray(Image.open(ROOT/'media'/f'{name}-{k}.webp').convert('RGB'))
+            error = np.abs(reference-frame).mean(axis=2) / 255
+            curve = np.minimum(error * 20, 4)
+            lo = np.minimum(curve.astype(int), 3)
+            weight = (curve-lo)[...,None]
+            expected = (1-weight)*colors[lo] + weight*colors[lo+1]
+            shown = np.asarray(Image.open(ROOT/'media'/f'{name}-{k}-error.webp').convert('RGB'))
+            # At exactly half a level the two interpolation orders can round differently.
+            assert np.abs(expected-shown).max() <= .5000001, (job.key,k)
+            assert abs(error.mean()-display[k+'_mae_8bit']) < 1e-7, (job.key,k)
     print(f"{job.key:32} {values['output_psnr']:8.4f} dB   {values['output_ssim']:.5f} SSIM"
           f"   {changed} rounded channels differ by one", flush=True)
+
+
+def check_crops(prints):
+    """The method and live examples use nested crops of the gallery plates."""
+    raw = (ROOT/'data'/'patches.js').read_text(encoding='utf8').split('window.PATCHES = ', 1)[1]
+    data = json.loads(raw.strip().removesuffix(';'))
+    for item in prints:
+        name = item['id']
+        x,y = item['detail_center']
+        ref = Image.open(ROOT/'media'/'plates'/f'{name}.png').convert('RGB')
+        obs = Image.open(ROOT/'media'/'gallery'/f'{name}-in.webp').convert('RGB')
+        detail = Image.open(ROOT/'media'/'details'/f'{name}.png').convert('RGB')
+        assert ref.crop((x-64,y-64,x+64,y+64)).tobytes() == detail.tobytes()
+        for key, img in [('reference', ref), ('noisy', obs)]:
+            expected = img.crop((x-16,y-16,x+16,y+16)).tobytes()
+            assert b64decode(data['crop'][name][key], validate=True) == expected
+        assert b64decode(data['sample'][name], validate=True) == ref.crop((x-48,y-48,x+48,y+48)).tobytes()
+    print('Verified nested crops in the method, noise study and live experiment.')
 
 
 def main():
@@ -90,8 +125,14 @@ def main():
                 if j.repeat == 0 and args.match in j.key]
     if not selected:
         ap.error("No matching print run.")
+    raw = (ROOT/'data'/'study.js').read_text(encoding='utf8').split('window.STUDY = ',1)[1]
+    data = json.loads(raw.strip().removesuffix(';'))
+    if not args.match:
+        check_crops(data['prints'])
+    probe = data['probe']
+    displayed = {r['id']:r for condition in probe.values() for group in condition for r in group}
     for job in selected:
-        check(job,rows[job.key])
+        check(job,rows[job.key],displayed.get(job.key))
     print(len(selected), "published results checked")
 
 

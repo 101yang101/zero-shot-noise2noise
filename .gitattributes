@@ -19,5 +19,6 @@
 *.txt text eol=lf
 *.c text eol=lf
 *.mjs text eol=lf
+*.cjs text eol=lf
 *.svg text eol=lf
 *.vtt text eol=lf

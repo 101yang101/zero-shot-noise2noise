@@ -23,6 +23,70 @@ def compare(a, b, tol=1e-7):
     assert abs(float(a)-float(b)) <= tol, (a, b)
 
 
+def check_neighbors(scores):
+    """Cross-check the spatial maps against the noise actually used for fitting."""
+    raw = (DATA/'dependence.js').read_text(encoding='utf8').split('window.DEPENDENCE = ', 1)[1]
+    visual = json.loads(raw.strip().removesuffix(';'))
+    rows = read('dependence.csv')
+    assert len(rows) == 36
+    expected = {k for k,r in scores.items() if r['group']=='probe' and float(r['rho'])==1}
+    assert expected == {r['run_id'] for r in rows}
+    for row in rows:
+        primary = scores[row['run_id']]
+        for f in ['image','shift','noise_seed']:
+            assert row[f] == primary[f]
+        assert int(row['trial']) == int(primary['repeat']) + 1
+        compare(row['center'], primary['pair_corr'])
+        compare(1-float(row['cross_mse'])/float(row['target_power']), row['reduction'])
+    for shift,key in enumerate(['aligned','shifted']):
+        trials = [r for r in rows if int(r['shift']) == shift]
+        assert len(trials) == 18
+        lags = ['NW','N','NE','W','center','E','SW','S','SE']
+        for lag, number in zip(lags, visual[key]['correlations'], strict=True):
+            measured = mean(float(r[lag]) for r in trials)
+            compare(measured,number)
+            predicted = (0.5 if len(lag)==1 else 0.) if shift else float(lag=='center')
+            compare(predicted,number,.02)
+        reduction = mean(float(r['reduction']) for r in trials)
+        compare(reduction, visual[key]['prediction'])
+        compare(reduction, 2/3 if shift else -4/9, .02)
+        print(f"{key}: relative reduction in noise prediction MSE {reduction:.3%}")
+
+
+def check_sensitivity(scores):
+    """Recompute all 300 visualized derivatives from the 36 sets of weights."""
+    raw = (DATA/'sensitivity.js').read_text(encoding='utf8').split('window.SENSITIVITY = ', 1)[1]
+    visual = json.loads(raw.strip().removesuffix(';'))
+    rows = read("sensitivity.csv")
+    expected = {k for k,r in scores.items() if r['group']=='probe' and int(r['repeat'])==0}
+    assert len(rows) == 1800 and len(expected) == 36
+    assert expected == {r['run_id'] for r in rows}
+    seen, groups = set(), defaultdict(list)
+    for row in rows:
+        key = row['run_id']
+        primary = scores[key]
+        assert int(row['trial']) == int(primary['repeat']) + 1 == 1
+        assert row['image'] == primary['image']
+        for name in ['rho','shift']:
+            compare(row[name],primary[name])
+        scale = row['scale']
+        dy,dx = int(row['dy']),int(row['dx'])
+        assert scale in ['views','full'] and max(abs(dy),abs(dx)) <= 2
+        assert (key,scale,dy,dx) not in seen
+        seen.add((key,scale,dy,dx))
+        index = 5 if int(row['shift']) else round(4*float(row['rho']))
+        groups[scale,index,dy,dx].append(float(row['derivative']))
+    for scale in ['views','full']:
+        assert len(visual[scale]) == 6
+        for k, values in enumerate(visual[scale]):
+            assert len(values) == 25
+            for i,value in enumerate(values):
+                per_print = groups[scale,k,i//5-2,i%5-2]
+                assert len(per_print) == 6
+                compare(mean(per_print),value)
+        print(scale,'center slopes:', *[round(values[12],3) for values in visual[scale]])
+
+
 def main():
     if not __debug__:
         raise SystemExit("Run with assertions enabled.")
@@ -60,6 +124,14 @@ def main():
         for field in FIELDS:
             compare(run[field],r[field])
         assert run['seed']==int(r['noise_seed']) and run['step']==int(r['steps'])
+        if 'best_saved' in run:
+            peak = max(traces[key], key=lambda t:float(t['psnr']))
+            assert run['best_saved'][0] == int(peak['step'])
+            compare(run['best_saved'][1], peak['psnr'])
+            fixed = [t['psnr'] for t in traces[key] if int(t['step']) in (1000,2000)]
+            assert len(fixed)==2
+            for value, measured in zip(run['budgets'],fixed,strict=True):
+                compare(value, measured)
         if 'trace' in run:
             for timing,entry in zip(run['trace'],traces[key],strict=True):
                 for n,field in zip(timing,('step','psnr','pair_loss','consistency_loss'),strict=True):
@@ -92,12 +164,51 @@ def main():
             print(f"{case:6}  {average(rows,'input_psnr'):7.3f} {paper:7.2f} {here:7.3f} "
                   f"{here-paper:+7.3f} {average(rows,'output_ssim'):7.4f}")
     print(f'Mean absolute gap {mean(diffs):.4f}')
+    if 'deviceCheck' in web:
+        control = read('device-check.csv')
+        extra = defaultdict(list)
+        for tr in read('device-steps.csv'):
+            extra[tr['image']].append(tr)
+        assert len(control)==len(extra)==len(web['deviceCheck'])==12
+        deviations=[]
+        for i,(row,check) in enumerate(zip(control,web['deviceCheck'],strict=True),1):
+            name=f'kodim{i:02}'
+            assert name==row['image']==check[0]
+            main=scores[row['primary_run']]
+            assert main['device']=='xpu' and main['level']=='25' and main['consistency']=='1'
+            for key in ['noise_seed','init_seed','rgb_sha256','image']:
+                assert row[key]==main[key]
+            for key in ['observation_sha256','initial_parameters_sha256']:
+                assert len(bytes.fromhex(row[key]))==32
+            assert [int(t['step']) for t in extra[name]]==STEPS
+            compare(check[1],row['cpu_psnr'])
+            compare(check[2],row['xpu_psnr'])
+            compare(main['output_psnr'],row['xpu_psnr'])
+            compare(main['output_ssim'],row['xpu_ssim'])
+            compare(extra[name][-1]['psnr'],row['cpu_psnr'])
+            deviations.append(abs(check[1]-check[2]))
+        print(f"Separate 12-image CPU check: mean |gap| {mean(deviations):.5f}, max {max(deviations):.5f} dB")
+    recorded = [r for k, group in kodak.items() if k!='abl' for r in group.values()]
+    assert len(recorded) == 144
+    late = [r['output_psnr']-r['budgets'][1] for r in recorded]
+    print('Update 3,000 minus 2,000 by more than 0.1 dB:',
+          sum(x>.1 for x in late),'higher,',sum(x<-.1 for x in late),'lower')
     changes = {}
     for name in kodak['abl']:
         a,b = [scores[kodak[m][name]['id']] for m in ['g25','abl']]
         for f in ['noise_seed','init_seed','rgb_sha256','input_psnr','input_ssim','pair_corr','device']:
             assert a[f] == b[f], (name,f)
         changes[name] = float(a['output_psnr'])-float(b['output_psnr'])
+    for t in (1000,2000,3000):
+        effect=[]
+        for name in kodak['abl']:
+            a,b = (kodak[m][name]['id'] for m in ['g25','abl'])
+            q,r = [next(float(snapshot['psnr']) for snapshot in traces[run] if int(snapshot['step'])==t)
+                   for run in [a,b]]
+            effect.append(q-r)
+            if t==3000:
+                compare(q-r,changes[name])
+        print(f"Effect at {t:4d} updates: {mean(effect):+.4f} dB, {sum(d>0 for d in effect)} positives")
     vals = changes.values()
     print(f"Pair only {average(kodak['abl'].values()):.4f}, full minus pair {mean(vals):+.4f} "
           f"(SD {stdev(vals):.4f}), positive on {sum(x>0 for x in vals)} of 24")
@@ -133,6 +244,11 @@ def main():
         print(f"{tag:15} {average(data,'pair_corr'):6.3f} {average(data,'raw_input_psnr'):10.4f} "
               f"{average(data,'input_psnr'):7.3f} {mean(per_image):7.3f} "
               f"{stdev(per_image):5.3f} {average(data,'output_ssim'):7.4f}")
+    shifts = {name:average(grid[5])-average(grid[4]) for name,grid in web['probe'].items()}
+    print('Shifted minus aligned, mean over three trials per print:',
+          ', '.join(f"{name} {x:+.4f}" for name,x in sorted(shifts.items(),key=lambda x:x[1])))
+    check_neighbors(scores)
+    check_sensitivity(scores)
     assert set(scores) == checked
     print(len(checked),'fits;',sum(map(len,traces.values())),'checkpoints;',
           sum(int(r['steps']) for r in table),'optimizer updates checked.')
