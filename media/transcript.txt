@@ -1,0 +1,35 @@
+Zero-Shot Noise2Noise
+A silent, 60-second walkthrough
+
+00:00  A new network learns from a single noisy image. The slider reveals its output.
+00:06  Each two-by-two block supplies one value to each training view.
+00:10  The views use disjoint pairs of pixels on opposite diagonals.
+00:15  Subtract predicted noise from each view and compare with the opposite view.
+00:19  A second loss asks the two orders of denoising and downsampling to agree.
+00:23  These frames come from recorded training updates on The Great Wave.
+00:27  Quality can dip between updates. The score is measured on the whole image.
+00:32  Each of six Hokusai prints gets its own network.
+00:36  The comparison uses independent Gaussian noise at a level of 25 out of 255.
+00:40  The next experiment increases the fraction of noise shared in each block.
+00:44  The two views increasingly agree on the noise. Less of it is removed here.
+00:49  Moving the noise grid by one pixel changes the sampling overlap.
+00:52  This trial recovers some quality even though the noise values are unchanged.
+00:56  Independent study of Mansour and Heckel, CVPR 2023. Prints from The Met Open Access.
+
+Final PSNR after 3,000 updates on each gallery crop
+
+Under the Wave off Kanagawa    21.20 to 28.88 dB
+South Wind, Clear Sky    20.30 to 29.36 dB
+The Waterwheel at Onden    20.28 to 27.57 dB
+Ejiri in Suruga Province    20.59 to 28.08 dB
+Tago Bay near Ejiri on the Tōkaidō    20.66 to 28.93 dB
+Kajikazawa in Kai Province    20.32 to 29.60 dB
+
+Wave detail, trial 1, 1,500 updates per condition
+
+0% shared    21.07 to 27.07 dB
+25% shared    21.06 to 24.94 dB
+50% shared    21.06 to 22.94 dB
+75% shared    21.07 to 21.76 dB
+100% shared    21.09 to 21.00 dB
+100%, shifted    21.11 to 23.68 dB
