@@ -7,7 +7,12 @@
   const track=figure.querySelector('.live-progress i');
   let ref=unpack(PATCHES.sample.wave),y=photograph(ref),own=false;
   let worker=null,busy=false,index=0,paintId=0,phase='ready',frozen=false,origin=0;
-  let job;
+  let job,workerURL='',replayOnly=false;
+  // A browser can resolve a blob worker asynchronously. Keep its URL live
+  // until initialization has answered or the worker has been stopped.
+  function releaseWorkerURL(){
+    if(workerURL){URL.revokeObjectURL(workerURL);workerURL=''}
+  }
   const state=v=>{phase=v;figure.dataset.state=v};
   function draw(id,photo){
     $(id).getContext('2d').putImageData(new ImageData(pixels(photo),side,side),0,0);
@@ -15,7 +20,7 @@
   function active(){return !!job?.active&&!frozen}
   function kill(){
     if(worker)worker.terminate();
-    worker=null;busy=false;cancelAnimationFrame(paintId);
+    releaseWorkerURL();worker=null;busy=false;cancelAnimationFrame(paintId);
   }
   function still(){
     if(own){frozen=true;kill();state('held');return}
@@ -44,7 +49,7 @@
       caption.textContent='A 96 × 96 detail from the wave, with synthetic noise.';
     }catch{ /* The worker produces the same images on its first pass. */ }
   }
-  function fail(){
+  function staticResult(){
     own=false;ref=unpack(PATCHES.sample.wave);y=photograph(ref);
     still();state('fallback');
     caption.textContent='Live training is unavailable here. These are the saved wave results.';
@@ -60,8 +65,15 @@
     $('count').textContent='Denoised';
     caption.textContent=(saved?'In the recorded 1,000-step fit, ':'After 1,000 steps, ')+'mean squared error against the '+(own?'original image':'clean scan')+' '+direction+' by '+Math.abs(change).toFixed(1)+'% on this 96 × 96 crop.';
   }
+  function fail(){
+    if(own||requested){staticResult();return}
+    kill();replayOnly=true;
+    $('own').hidden=true;
+    caption.textContent='Live training is unavailable here. Loading a recorded fit on the wave.';
+    state('waiting');recorded(null);
+  }
   // The default example can replay the identical seed on slow devices. A
-  // deliberate rerun and any imported image always use the actual worker.
+  // request to train here and any imported image use the actual worker.
   let requested=false,dispatch=0,compute=0,elapsed=0,shown=-1;
   const atlas=new Image();
   async function recorded(instance){
@@ -69,13 +81,19 @@
     atlas.src='media/figures/live-frames.png';
     try{
       await atlas.decode();
-      if(own||ticket!==origin||instance!==worker||!window.LOCAL_FIT)throw Error('Unavailable');
+      if(own||ticket!==origin||instance!==worker||Story.reduced)return;
+      if(!window.LOCAL_FIT)throw Error('Unavailable');
       kill();state('recorded');figure.dataset.mode='replay';
+      draw('live-in',y);frame.classList.add('started');
       elapsed=0;shown=-1;
-      caption.textContent='Playing 40 recorded steps from the same browser model on the wave.';
-      $('again').textContent='Train here';
+      caption.textContent='Showing 40 recorded snapshots from a 1,000-step fit on the wave.';
+      $('again').textContent=replayOnly?'Replay':'Train here';
       Story.wake();
-    }catch{if(instance===worker&&active())step()}
+    }catch{
+      if(ticket!==origin||instance!==worker)return;
+      if(replayOnly)staticResult();
+      else if(active())step();
+    }
   }
   function showRecorded(delta){
     if(phase!=='recorded'||!active())return false;
@@ -100,14 +118,15 @@
   }
   function start(){
     if(worker||!active()||phase==='complete'||phase==='fallback')return;
+    if(replayOnly){state('waiting');recorded(null);return}
     state('running');index=0;busy=true;compute=0;figure.dataset.mode='live';
     try{
-      const src=URL.createObjectURL(new Blob(['('+trainer.toString()+')();'],{type:'text/javascript'}));
-      const instance=worker=new Worker(src);
-      URL.revokeObjectURL(src);
+      workerURL=URL.createObjectURL(new Blob(['('+trainer.toString()+')();'],{type:'text/javascript'}));
+      const instance=worker=new Worker(workerURL);
       instance.onerror=()=>{if(instance===worker)fail()};
       instance.onmessage=({data})=>{
         if(instance!==worker)return;
+        releaseWorkerURL();
         if(data.error||!Number.isFinite(data.loss)){fail();return}
         busy=false;index=data.at;
         if(index>0)compute+=performance.now()-dispatch;
@@ -155,6 +174,10 @@
   prepare();
   $('again').onclick=()=>{
     origin++;
+    if(replayOnly){
+      if(Story.paused)Story.resume();
+      state('waiting');recorded(null);return;
+    }
     if(own){ref=unpack(PATCHES.sample.wave);own=false}
     reset();
   };

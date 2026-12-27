@@ -17,8 +17,9 @@ const notes=new URL('notes.html',url).href;
 const widths=[320,360,390,430,600,680,681,768,820,980,1024,1220,1440,1920];
 const errors=[];
 const near=(a,b,eps)=>assert.ok(Math.abs(a-b)<=eps,String(a)+' differs from '+b);
-async function open(browser,href,w=1440,opts={}){
+async function open(browser,href,w=1440,opts={},noWorker=false){
   const page=await browser.newPage({viewport:{width:w,height:w<800?840:900},locale:'en-US',...opts});
+  if(noWorker)await page.addInitScript(()=>{window.Worker=undefined});
   page.setDefaultTimeout(timeout);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',r=>{
@@ -247,6 +248,21 @@ async function mobile(b){
   console.log('Mobile menu, reflowed diagrams, local example and portrait playback passed',meta);
   await p.close();
 }
+async function savedFit(b){
+  const p=await open(b,url,390,{},true);
+  await center(p,'live-training');
+  await until(p,'live-training','recorded');
+  await p.waitForFunction(()=>document.getElementById('count').textContent.includes('steps'));
+  assert.ok(await p.locator('#live-out').isVisible());
+  assert.equal(await p.locator('#own').isVisible(),false);
+  await until(p,'live-training','complete');
+  const meta=await p.locator('#live-training').evaluate(el=>({...el.dataset}));
+  assert.equal(meta.mode,'replay');near(+meta.result,25.92437,.001);
+  assert.match(await p.locator('#fit-status').innerText(),/recorded/);
+  await p.locator('#again').click();await until(p,'live-training','recorded');
+  await p.close();
+  console.log('The measured replay works when local training is unavailable');
+}
 async function stills(b){
   for(const href of [url,notes]){
     console.log('Checking reduced motion',href===url?'in article':'in notes');
@@ -291,6 +307,7 @@ async function stills(b){
     if(!pages)await article(b);
     await supplement(b);
     await mobile(b);
+    await savedFit(b);
     await stills(b);
     assert.deepEqual(errors,[]);
     console.log('All checks passed.');
