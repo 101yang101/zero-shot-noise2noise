@@ -135,6 +135,7 @@ From the repository root, install Playwright locally or use an existing Node env
 npm install --no-save playwright
 npx playwright install chromium
 python experiments/film/plates.py
+python experiments/film/pixel_trace.py
 node experiments/film/render.cjs --figures --movie
 python experiments/browser/tables.py
 node experiments/browser/reading.cjs
@@ -142,7 +143,9 @@ node experiments/browser/reading.cjs
 
 [plates.py](film/plates.py) replays the gallery model without optimizing it. Both orderings of the scale figure use the same parameters, without clipping between operations. Four selected channels in each hidden layer are stretched separately for display. The two diagonal averages in the small numerical illustration use the rounded green-channel bytes at the indicated positions. See [the drawing code](../assets/illustrations.js) and [the two layouts](../assets/film.js).
 
-The renderer supplies the 13-second sampling clip, the 60-second silent film in 1920 × 1080 and 1080 × 1920, VP9 alternatives, English captions and a transcript. The main article draws the figures directly at the current scale. The appendix can also draw the film when playback is unavailable. The font licenses are in [assets/fonts](../assets/fonts). Run `node experiments/film/render.cjs --review` in a scratch directory using the script’s full path to inspect representative frames without encoding. The flags `--portrait` and `--captions` rebuild the vertical film or text alone.
+[pixel_trace.py](film/pixel_trace.py) evaluates the gallery model on the complete observation and views. It records both noisy diagonal means, both residuals, both restored views and both downsampled full-resolution estimates for all 256 positions in the example. It also checks the displayed crops. For a read-only check run `python experiments/film/pixel_trace.py --verify`. The link [row 11, column 12](https://101yang101.github.io/zero-shot-noise2noise/?cell=12,11#prediction) shows a prediction above 255. Displayed RGB clips at 255, while the reported residual arithmetic stays unclipped.
+
+The renderer supplies the 15-second sampling clip, the 60-second silent film in 1920 × 1080 and 1080 × 1920, VP9 alternatives, English captions and a transcript. The main article draws the figures directly at the current scale. The appendix can also draw the film when playback is unavailable. The font licenses are in [assets/fonts](../assets/fonts). Run `node experiments/film/render.cjs --review` in a scratch directory using the script’s full path to inspect representative frames without encoding. The flags `--portrait` and `--captions` rebuild the vertical film or text alone.
 
 ## Reviewing a release
 
@@ -150,6 +153,7 @@ The renderer supplies the 13-second sampling clip, the 60-second silent film in 
 python experiments/browser/tables.py --verify
 node experiments/browser/reading.cjs --verify
 node experiments/browser/page-test.cjs --timings
+node experiments/browser/trace-test.cjs
 ```
 
-The first check compares all six rows of the main table and verifies eight numerical sections in the appendix. The second verifies four SVGs for wide and narrow screens and two diagrams of spatial correlation in the static article. The browser test exercises the animated sequence, keyboard and pointer input, pause and resume, local files, all 144 image and score combinations in the contact sheets, both derivative scales, the film and reading without JavaScript. It also checks layouts at 14 widths from 320 to 1,920 pixels. The optional `--timings` checks that figures do not begin while only partially visible. Use `BROWSER_ENGINE` to select a Playwright engine or `PROJECT_URL` to test a hosted site.
+The first check compares all six rows of the main table and verifies eight numerical sections in the appendix. The second verifies four SVGs for wide and narrow screens and two diagrams of spatial correlation in the static article. The browser test exercises the animated sequence, keyboard and pointer input, pause and resume, local files, all 144 image and score combinations in the contact sheets, both derivative scales, the film and reading without JavaScript. It also checks layouts at 14 widths from 320 to 1,920 pixels. The optional `--timings` checks that figures do not begin while only partially visible. The trace test checks all 256 positions in both layouts, verifies the displayed values in both losses, and follows a custom example into the notes and back. Use `BROWSER_ENGINE` to select a Playwright engine or `PROJECT_URL` to test a hosted site.

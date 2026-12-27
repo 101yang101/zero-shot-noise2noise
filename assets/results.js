@@ -149,24 +149,21 @@
     if(redrawId)return;
     redrawId=requestAnimationFrame(()=>{redrawId=0;pairing(current,true);noise()});
   }).observe(dots);
-  // A uses the off-diagonal and B the main diagonal of each 2x2 cell.
-  // Recover shared random variables from their lattice coordinates. Colors
-  // indicate the draws that reach A at the center. Numbers are measured.
-  const locations=$('locations');
-  const sequence=[];
+  // Each square of four input samples corresponds to one entry in B.
+  // Draws follow the lattice, while the nine correlations come from data.
+  const locations=$('locations'),sequence=[],traces=[];
   for(const [shift,key] of ['aligned','shifted'].entries()){
-    const dest=$('lag-'+key);
-    const values=window.DEPENDENCE[key].correlations;
+    const dest=$('lag-'+key),values=window.DEPENDENCE[key].correlations;
     const origin=x=>2*Math.floor((x-shift)/2)+shift;
     const group=(x,y)=>origin(x)+','+origin(y);
     const draws=[...new Set([group(3,2),group(2,3)])];
-    const neighbors=new Set(),marks=[];
-    const start=shift?3.4:0;
-    const tile=(t,body,fade=.13)=>'<g data-at="'+t+'" data-faint="'+fade+'">'+body+'</g>';
+    const hits=new Map(),start=shift?4.5:0;
+    const tile=(t,body,fade=.12)=>'<g data-at="'+t+'" data-faint="'+fade+'">'+body+'</g>';
     let paper='<rect width="240" height="240" fill="#e9eeeb"/>';
     draws.forEach((key,j)=>{
       const [x,y]=key.split(',').map(v=>Number(v)*40);
-      paper+=tile(start+.4+j*1.45,'<rect x="'+x+'" y="'+y+'" width="80" height="80" fill="'+(j?'#b0d9d3':'#f3d596')+'"/>',.25);
+      const color=shift?(j?'#b0d9d3':'#f3d596'):'#d5c5e1';
+      paper+=tile(start+.12+j*2.62,'<rect x="'+x+'" y="'+y+'" width="80" height="80" fill="'+color+'"/>',.26);
     });
     for(let i=1;i<6;i++){
       const c=i%2?'white':'#788b92',w=i%2?1.7:2.2;
@@ -181,33 +178,43 @@
         continue;
       }
       const index=Math.floor(y/2)*3+Math.floor(x/2);
-      const when=start+j*1.45+(isA ? .03 : 1.03);
+      const when=isA?(shift?2.86:0):start+j*2.62+.80;
       symbols+=tile(when,label(xc,yc+9,isA?'A':'B',isA?'#083f64':'#8e2e14','middle',670,28));
-      if(isB){neighbors.add(index);marks[index]=when+.38}
+      if(isB)hits.set(index,when+.33);
     }
-    if(neighbors.size!==(shift?4:1))throw Error('Inconsistent sampling lattice');
-    for(const [j,key] of draws.entries()){
-      const [x,y]=key.split(',').map(v=>Number(v)*40);
-      paper+=tile(start+.42+j*1.45,'<rect x="'+(x+1)+'" y="'+(y+1)+'" width="78" height="78" fill="none" stroke="'+(j?'#287c70':'#b58530')+'" stroke-width="2.2"/>',.2);
+    if(hits.size!==(shift?4:1))throw Error('Inconsistent sampling lattice');
+    // Briefly outline the same location in the sampling grid and in
+    // the measured map. No extra marks remain in the finished figure.
+    const cells=new Map(hits);
+    if(shift)cells.set(4,3.05);
+    for(const [id] of cells){
+      const x=2.2+id%3*80,y=2.2+Math.floor(id/3)*80;
+      symbols+='<rect data-ring="'+id+'" x="'+x+'" y="'+y+'" width="75.6" height="75.6" fill="none" stroke="#132f44" stroke-width="4.4" opacity="0"/>';
     }
-    const arrow='<svg class="cor-flow" viewBox="0 0 36 26" aria-hidden="true"><path d="M1 13h32m-9-9 9 9-9 9" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
     const points=values.map((value,i)=>{
-      const target=neighbors.has(i);
       const tone=value>.9?'deep':value>.4?'mid':'';
-      return '<span class="'+tone+'">'+(target?'<i data-at="'+marks[i]+'" data-faint="0"></i>':'')+'<b>'+number(value,3)+'</b></span>';
+      return '<span class="'+tone+'">'+(hits.has(i)?'<i data-at="'+hits.get(i)+'" data-faint="0"></i>':'')+'<b>'+number(value,3)+'</b></span>';
     }).join('');
-    dest.innerHTML=draw(240,240,26,shift?'The two noise blocks sampled at A reach four B neighbors.':'All four samples in the center block share one noise value.',paper+symbols)+arrow+'<div class="lag-map">'+points+'</div>';
-    for(const el of dest.querySelectorAll('[data-at]')){
-      sequence.push({el,at:+el.dataset.at,min:+el.dataset.faint});
+    const alt=shift?'Gold reaches two B pixels, one above and one to the right. Green reaches one below and one to the left.':'All four samples in the center block share one noise value.';
+    dest.innerHTML=draw(240,240,26,alt,paper+symbols)+'<div class="lag-map">'+points+'</div>'+
+      '<span class="map-key">Sampling grid</span><span class="map-key">Correlation with A</span>';
+    for(const el of dest.querySelectorAll('[data-at]'))sequence.push({el,at:+el.dataset.at,min:+el.dataset.faint});
+    for(const [id,at] of cells){
+      const ring=dest.querySelector('[data-ring="'+id+'"]'),entry=dest.querySelectorAll('.lag-map span')[id];
+      traces.push({ring,entry,at});
     }
   }
-  const focus=Story.animation(locations,{duration:8.3,paint(t){
+  const focus=Story.animation(locations,{duration:10.8,paint(t){
     for(const {el,at,min} of sequence){
       const v=min+(1-min)*Story.ease((t-at)/.58);
       el.style.opacity=v;
-      if(el.tagName==='I'&&el.parentElement.className==='deep'){
-        el.nextElementSibling.style.color=v>.57?'white':ink;
-      }
+      if(el.tagName==='I'&&el.parentElement.className==='deep')el.nextElementSibling.style.color=v>.56?'white':ink;
+    }
+    for(const {ring,entry,at} of traces){
+      const k=t-at;
+      const fade=delay=>Story.ease((k+.32-delay)/.42)*(1-Story.ease((k-.72-delay)/.47));
+      ring.style.opacity=fade(0);
+      entry.style.setProperty('--mark',fade(.18));
     }
   }});
   locations.querySelector('.reprise').onclick=()=>focus.replay();

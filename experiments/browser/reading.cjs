@@ -25,6 +25,7 @@ async function freeze(browser){
   for(const key of ['aligned','shifted']){
     const data=await p.locator('#lag-'+key).evaluate(node=>{
       const row=node.cloneNode(true);
+      row.querySelectorAll('[data-ring]').forEach(el=>el.remove());
       row.querySelectorAll('[style],[data-at]').forEach(el=>{
         for(const name of ['style','data-at','data-faint'])el.removeAttribute(name);
       });

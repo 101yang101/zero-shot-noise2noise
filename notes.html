@@ -18,6 +18,7 @@
   <script>if(document.documentElement.classList)document.documentElement.classList.add('js')</script>
   <script defer src="data/study.js"></script>
   <script defer src="data/patches.js"></script>
+  <script defer src="data/pixel-trace.js"></script>
   <script defer src="assets/illustrations.js"></script>
   <script defer src="assets/film.js"></script>
   <script defer src="data/captions.js"></script>
@@ -88,7 +89,28 @@
       <p>Fix a clean scene. Write view B as a clean target <i>x<sub>B</sub></i> plus noise <i>ε<sub>B</sub></i>. If the target noise has conditional mean zero given A, the cross term in the expected squared error vanishes. For a fixed predictor,</p>
       <div class="equations"><div>E m(g(A), B) = E m(g(A), x<sub>B</sub>) <wbr>+ E m(ε<sub>B</sub>, 0).</div></div>
       <p>The last term is independent of the predictor. This explains the appeal of a noisy target in expectation. A finite image can still be memorized. Clean diagonals can differ, and clipping near black or white can introduce bias. The argument concerns only the pair term.</p>
-      <p>In the <a href="index.html#pairing">animated example</a> the 32 × 32 region starts at (400, 164) on the gallery observation. We show green-channel values from its eight-bit display copy. The two CNN illustrations use the actual fitted network and unrounded inputs. Each stack shows four of the 48 channels from one layer, stretched separately for contrast. We show signed residuals as mid-gray plus twice the predicted noise.</p>
+      <h3 id="one-pixel">One pixel in both losses</h3>
+      <div id="pixel-work">
+      <p>The <a href="index.html#pairing">wave example</a> starts at (400, 164) in the 1,120 × 624 noisy scan, counting from zero at the upper left. In this 32 × 32 crop we follow the block in <span data-k="cell">row 8, column 12</span>, counting from one. Its upper left pixel is at <span data-k="corner">(422, 178)</span> in the scan. Each view receives one pixel at <span data-k="point">(211, 89)</span>.</p>
+      <p>The opening illustration uses the displayed eight-bit values, so the green means are <span data-k="display">153 and 161</span>. The network uses the unrounded inputs. Here we express them on a 0–255 scale and round only the labels. A negative noise estimate makes the restored pixel brighter. Values beyond 0–255 are clipped only for the pictures.</p>
+      <div class="equations">
+        <div class="a" data-k="eqA">g(A) ≈ 152.89 − (−16.14) = 169.03</div>
+        <div class="b" data-k="eqB">g(B) ≈ 161.13 − 2.86 = 158.27</div>
+      </div>
+      <p>For <a href="index.html#prediction">cross-prediction</a>, compare <span data-k="pairA">169.03 with noisy B (161.13)</span> and <span data-k="pairB">158.27 with noisy A (152.89)</span>. For <a href="index.html#consistency">scale consistency</a>, keep the two predictions but change their targets. Denoising the full image first gives the following averages at that location.</p>
+      <div class="equations">
+        <div class="a" data-k="orderA">D₁(g(y)) ≈ (95.87 + 226.76) / 2 ≈ 161.32</div>
+        <div class="b" data-k="orderB">D₂(g(y)) ≈ (222.69 + 100.47) / 2 ≈ 161.58</div>
+      </div>
+      <p>These are single green-channel contributions. Training averages squared errors over both directions, all locations and all channels in a crop, on a 0–1 scale before output clipping. We computed these illustrations with the saved gallery weights on the complete observation and views. The displayed windows only change the framing.</p>
+      </div>
+      <figure class="feature-strip">
+        <h4>First hidden layer</h4>
+        <img loading="lazy" width="512" height="128" src="media/lesson/layer1-a.webp" alt="Four first-layer responses to view A show the foam boundary as bright and dark ridges.">
+        <h4>Second hidden layer</h4>
+        <img loading="lazy" width="512" height="128" src="media/lesson/layer2-a.webp" alt="Four second-layer responses to the same crop of A. Some emphasize edges and others show broad areas of tone.">
+        <figcaption>Responses to view A. From each layer we show the four channels with the highest standard deviation in this 128 × 128 crop. Each uses its own 2nd to 98th percentile contrast range. The residual images on the main page use mid-gray plus twice the predicted noise.</figcaption>
+      </figure>
     </div>
   </section>
 

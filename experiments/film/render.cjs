@@ -13,21 +13,21 @@ const ff=process.env.FFMPEG||'ffmpeg';
 const [movie,figures,review,clip]=['movie','figures','review','clip'].map(a=>process.argv.includes('--'+a));
 const scenes=require('../../assets/film.js');
 const narration=[
-  [0,5,'One picture supplies all the training data.'],
-  [5,8.5,'Look at four pixels on the wave.'],
-  [8.5,12,'Blue diagonal. The mean green value is 153.'],
-  [12,15,'The other diagonal gives 161.'],
-  [15,17,'Repeat to form two smaller images.'],
-  [17,22,'Remove the estimated noise in A. Compare with B.'],
-  [22,27,'Use the same network to predict A from B.'],
-  [27,31,'Denoising and averaging can change order.'],
-  [31,35,'Penalize the difference for both views.'],
-  [35,39,'Each dot is a saved state of the network.'],
-  [39,43,'The full image improves from 21.20 to 28.88 dB.'],
-  [43,46,'Give all four pixels the same noise.'],
-  [46,51,'Shift the noise. Keep the sampling grid fixed.'],
-  [51,55,'Three models see the same detail.'],
-  [55,60,'Shared noise gives a low loss and a poor image.']
+  [0,5,'One noisy picture supplies all the training data.'],
+  [5,8.06,'Look at four pixels in the foam.'],
+  [8.06,10.72,'The blue pair gives a green value of 153 in A.'],
+  [10.72,13.23,'The red pair gives 161 at the same site in B.'],
+  [13.23,17,'Repeat to make two 16 by 16 views.'],
+  [17,22.34,'Subtract the noise estimate in A. Compare with B.'],
+  [22.34,27,'Use the same network to predict A from B.'],
+  [27,30.04,'First average, then denoise.'],
+  [30.04,35,'Reverse the order and compare the two estimates.'],
+  [35,40.4,'The curve follows the saved training states.'],
+  [40.4,43,'The full image improves from 21.20 to 28.88 dB.'],
+  [43,46.20,'One shared noise value reaches both views.'],
+  [46.20,51,'Shift the noise under the fixed sampling grid.'],
+  [51,56.98,'Each model learns from the same detail.'],
+  [56.98,60,'Shared noise gives a low loss and a poor image.']
 ];
 const write=(name,body)=>fs.writeFileSync(path.join(media,name),body);
 const clock=t=>'00:00:'+String(Math.floor(t)).padStart(2,'0')+'.'+String(Math.round(1000*(t%1))).padStart(3,'0');
@@ -39,6 +39,8 @@ function textFiles(){
   write('transcript.txt','Zero-Shot Noise2Noise\nAn independent illustration of Mansour and Heckel (CVPR 2023)\n\n'+
     narration.map(([a,b,s])=>timecode(a).slice(3,8)+'  '+s).join('\n')+'\n\n'+
     'The small sampling example uses the displayed RGB bytes. Training uses floating point.\n'+
+    'Both green labels refer to row 8, column 12. The unrounded means are about 152.89 and 161.13.\n'+
+    'Restored B at 158.27 is compared with noisy A at 152.89, then with a full-scale estimate of 161.58.\n'+
     'At 35 s the gallery model is trained on windows from a 1,120 by 624 observation.\n'+
     'At 51 s each 128 by 128 detail has its own model. PSNR is given in dB.\n'+
     'First wave trial at 1,500 updates: independent 27.07, shared 21.00, shifted 23.68.\n'+
@@ -50,7 +52,7 @@ async function source(browser){
   const p=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
   await p.route('http://render.test/**',r=>{
     const n=new URL(r.request().url()).pathname.slice(1);
-    if(!n)return r.fulfill({body:'<!DOCTYPE html><html lang="en"><meta charset="utf-8"><link rel="stylesheet" href="assets/style.css"><script src="data/patches.js"></script><script src="data/study.js"></script><script src="assets/illustrations.js"></script><script src="assets/film.js"></script><body></body></html>',contentType:'text/html'});
+    if(!n)return r.fulfill({body:'<!DOCTYPE html><html lang="en"><meta charset="utf-8"><link rel="stylesheet" href="assets/style.css"><script src="data/patches.js"></script><script src="data/pixel-trace.js"></script><script src="data/study.js"></script><script src="assets/illustrations.js"></script><script src="assets/film.js"></script><body></body></html>',contentType:'text/html'});
     if(!/^(media|data|assets)\//.test(n))return r.abort();
     return r.fulfill({path:path.join(root,n)});
   });
@@ -76,10 +78,10 @@ async function illustrations(p){
       fs.writeFileSync(path.join(dest,key+(phone?'-mobile':'')+'.webp'),decode(image));
     }
   }
-  write('poster.jpg',decode(await p.evaluate(()=>paintFilm(15.75))));
+  write('poster.jpg',decode(await p.evaluate(()=>paintFilm(16.34))));
 }
 async function preview(p){
-  for(const t of [1,9,15,21,25,30,40,49,58.5]){
+  for(const t of [1,9,16.3,21.6,26.2,30,34.4,40,49,58.5]){
     const url=await p.evaluate(t=>{
       const img=new Image();
       img.src=paintFilm(t);
@@ -93,10 +95,10 @@ async function preview(p){
   }
 }
 async function render(p,only,tall=false){
-  const stem=tall?'study-mobile':only?'sampling':'study',seconds=only?13:duration;
+  const stem=tall?'study-mobile':only?'sampling':'study',seconds=only?15:duration;
   const mp4=path.join(media,stem+'.mp4'),tmp=path.join(media,stem+'.tmp.mp4');
   const args=['-loglevel','error','-y','-f','image2pipe','-framerate',String(fps),'-c:v','mjpeg','-i','pipe:0',
-      '-an','-vf',only?'scale=1620:658:flags=lanczos:in_range=full:out_range=tv,setsar=1':'scale=in_range=full:out_range=tv,setsar=1','-color_range','tv','-c:v','libx264','-pix_fmt','yuv420p',
+      '-an','-vf',only?'scale=1620:702:flags=lanczos:in_range=full:out_range=tv,setsar=1':'scale=in_range=full:out_range=tv,setsar=1','-color_range','tv','-c:v','libx264','-pix_fmt','yuv420p',
       '-g',String(fps*2),'-preset','fast','-threads','3','-crf','16','-movflags','+faststart',tmp];
   const pipe=spawn(ff,args,{stdio:['pipe','ignore','inherit'],windowsHide:true});
   const ended=once(pipe,'close');
@@ -110,7 +112,7 @@ async function render(p,only,tall=false){
   if((await ended)[0])throw Error('Video encoder failed');
   fs.renameSync(tmp,mp4);
   const args2=['-loglevel','error','-y','-i',mp4,'-an','-c:v','libvpx-vp9','-threads','3','-row-mt','1','-tile-columns','1',
-    '-speed','4','-vf',tall?'scale=720:1280':only?'scale=1080:438':'scale=1280:720','-b:v','0','-crf','27','-pix_fmt','yuv420p',path.join(media,stem+'.webm')];
+    '-speed','4','-vf',tall?'scale=720:1280':only?'scale=1080:468':'scale=1280:720','-b:v','0','-crf','27','-pix_fmt','yuv420p',path.join(media,stem+'.webm')];
   if(spawnSync(ff,args2,{stdio:'inherit',windowsHide:true}).status!==0)throw Error('VP9 encoder failed');
 }
 (async()=>{
@@ -120,7 +122,7 @@ async function render(p,only,tall=false){
     if(process.argv.includes('--captions'))textFiles();
     if(review){
       await preview(p);
-      for(const t of [1,10,15.5,21,30.6,40,49,58.5]){
+      for(const t of [1,10,16.3,21.6,26.2,34.4,40,49,58.5]){
         const jpg=await p.evaluate(time=>{
           const src=new Image();src.src=paintPortrait(time);
           return src.decode().then(()=>{
@@ -136,7 +138,7 @@ async function render(p,only,tall=false){
     if(clip||movie)await render(p,true);
     if(movie){await render(p,false);textFiles()}
     if(movie||process.argv.includes('--portrait')){
-      write('poster-mobile.jpg',decode(await p.evaluate(()=>paintPortrait(15.75))));
+      write('poster-mobile.jpg',decode(await p.evaluate(()=>paintPortrait(16.34))));
       await render(p,false,true);
     }
   }finally{await browser.close()}

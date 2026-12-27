@@ -71,3 +71,29 @@
     });
   }
 })();
+/* Keep the selected position when a reader follows the article's
+   arithmetic into the notes, or returns to the corresponding figure. */
+(() => {
+  const panel=document.getElementById('pixel-work');
+  if(!panel||!window.PIXEL_TRACE)return;
+  const pick=WaveArt.initialPoint();
+  const {x,y,green,info}=WaveArt.example({pick}),[a,b]=[info.a,info.b],s=info.denoised;
+  const num=v=>v.toFixed(2).replace(/^-0\.00$/,'0.00').replace('-','−');
+  const equation=(name,[v,f,g])=>{
+    const sign=f<-.005?'('+num(f)+')':num(f);
+    const eq=(Math.round(v*100)-Math.round(f*100)===Math.round(g*100))?' = ':' ≈ ';
+    return 'g('+name+') ≈ '+num(v)+' − '+sign+eq+num(g);
+  };
+  const mean=(name,left,right,v)=>name+'(g(y)) ≈ ('+num(left)+' + '+num(right)+') / 2 ≈ '+num(v);
+  const data={
+    cell:'row '+(y+1)+', column '+(x+1),
+    corner:'('+(400+2*x)+', '+(164+2*y)+')',
+    point:'('+(200+x)+', '+(82+y)+')',
+    display:green.join(' and '),eqA:equation('A',a),eqB:equation('B',b),
+    pairA:num(a[2])+' with noisy B ('+num(b[0])+')',
+    pairB:num(b[2])+' with noisy A ('+num(a[0])+')',
+    orderA:mean('D₁',s[1],s[2],a[3]),orderB:mean('D₂',s[0],s[3],b[3])
+  };
+  for(const element of panel.querySelectorAll('[data-k]'))element.textContent=data[element.dataset.k];
+  for(const link of panel.querySelectorAll('a[href^="index.html#"]'))link.href='index.html'+WaveArt.pointQuery(pick)+link.hash;
+})();

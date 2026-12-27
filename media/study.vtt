@@ -1,46 +1,46 @@
 WEBVTT
 
 00:00:00.000 --> 00:00:05.000 line:17%
-One picture supplies all the training data.
+One noisy picture supplies all the training data.
 
-00:00:05.000 --> 00:00:08.500 line:17%
-Look at four pixels on the wave.
+00:00:05.000 --> 00:00:08.060 line:17%
+Look at four pixels in the foam.
 
-00:00:08.500 --> 00:00:12.000 line:17%
-Blue diagonal. The mean green value is 153.
+00:00:08.060 --> 00:00:10.720 line:17%
+The blue pair gives a green value of 153 in A.
 
-00:00:12.000 --> 00:00:15.000 line:17%
-The other diagonal gives 161.
+00:00:10.720 --> 00:00:13.230 line:17%
+The red pair gives 161 at the same site in B.
 
-00:00:15.000 --> 00:00:17.000 line:17%
-Repeat to form two smaller images.
+00:00:13.230 --> 00:00:17.000 line:17%
+Repeat to make two 16 by 16 views.
 
-00:00:17.000 --> 00:00:22.000 line:17%
-Remove the estimated noise in A. Compare with B.
+00:00:17.000 --> 00:00:22.340 line:17%
+Subtract the noise estimate in A. Compare with B.
 
-00:00:22.000 --> 00:00:27.000 line:17%
+00:00:22.340 --> 00:00:27.000 line:17%
 Use the same network to predict A from B.
 
-00:00:27.000 --> 00:00:31.000 line:17%
-Denoising and averaging can change order.
+00:00:27.000 --> 00:00:30.040 line:17%
+First average, then denoise.
 
-00:00:31.000 --> 00:00:35.000 line:17%
-Penalize the difference for both views.
+00:00:30.040 --> 00:00:35.000 line:17%
+Reverse the order and compare the two estimates.
 
-00:00:35.000 --> 00:00:39.000 line:17%
-Each dot is a saved state of the network.
+00:00:35.000 --> 00:00:40.400 line:17%
+The curve follows the saved training states.
 
-00:00:39.000 --> 00:00:43.000 line:17%
+00:00:40.400 --> 00:00:43.000 line:17%
 The full image improves from 21.20 to 28.88 dB.
 
-00:00:43.000 --> 00:00:46.000 line:17%
-Give all four pixels the same noise.
+00:00:43.000 --> 00:00:46.200 line:17%
+One shared noise value reaches both views.
 
-00:00:46.000 --> 00:00:51.000 line:17%
-Shift the noise. Keep the sampling grid fixed.
+00:00:46.200 --> 00:00:51.000 line:17%
+Shift the noise under the fixed sampling grid.
 
-00:00:51.000 --> 00:00:55.000 line:17%
-Three models see the same detail.
+00:00:51.000 --> 00:00:56.980 line:17%
+Each model learns from the same detail.
 
-00:00:55.000 --> 00:01:00.000 line:17%
+00:00:56.980 --> 00:01:00.000 line:17%
 Shared noise gives a low loss and a poor image.

@@ -187,6 +187,30 @@
   'use strict';
   const {clamp}=Story;
   const phone=matchMedia('(max-width: 680px)');
+  let chosen=WaveArt.initialPoint();
+  const redraw=[];
+  function follow(x,y){
+    chosen=[x,y];
+    const {values,green:[a,b],info}=WaveArt.example({pick:chosen});
+    const v=n=>n.toFixed(2);
+    const labels={a,b,rawA:v(info.a[0]),rawB:v(info.b[0]),restB:v(info.b[2]),scaleB:v(info.b[3]),
+      corner1:v(info.denoised[0]),corner4:v(info.denoised[3])};
+    const clipped=[...info.denoised,...info.a.slice(2),...info.b.slice(2)].some(t=>t<0||t>255);
+    document.getElementById('clipping').hidden=!clipped;
+    document.getElementById('detail-link').href='notes.html'+WaveArt.pointQuery(chosen)+'#one-pixel';
+    for(const node of document.querySelectorAll('[data-pixel]'))node.textContent=labels[node.dataset.pixel];
+    const at='row '+(y+1)+', column '+(x+1);
+    document.getElementById('where').textContent='Block '+(x+1)+', row '+(y+1)+'. A is '+a+'. B is '+b+'. Green channel.';
+    function describe(id,alt){
+      const art=document.getElementById(id);
+      art.setAttribute('aria-label',alt);
+      art.querySelector('picture img').alt=alt;
+    }
+    describe('pairing','At '+at+', the green values '+values[1]+' and '+values[2]+' average to '+a+' in A. The other diagonal, '+values[0]+' and '+values[3]+', gives '+b+' at the same position in B.');
+    describe('prediction','At '+at+', restored A is '+v(info.a[2])+' against noisy B at '+labels.rawB+'. Restored B is '+labels.restB+' against noisy A at '+labels.rawA+'.');
+    describe('consistency','At '+at+', averaging first gives '+labels.restB+' in restored B. Denoising first gives '+labels.scaleB+' by averaging '+labels.corner1+' and '+labels.corner4+'.');
+    for(const fn of redraw)fn();
+  }
   for(const el of document.querySelectorAll('[data-art]')){
     const key=el.dataset.art,stage=el.querySelector('.stage');
     const canvas=stage.querySelector('canvas'),video=stage.querySelector('video');
@@ -208,11 +232,18 @@
     }
     function paint(t,force=false){
       if(!loaded)return;
-      if(!force&&Math.abs(t-seen)<1/35&&t<duration)return;
+      // Track a 60 Hz display during motion. A high refresh rate should not
+      // require drawing the same training checkpoint hundreds of times.
+      if(!force&&Math.abs(t-seen)<1/65&&t<duration)return;
+      if(!force&&key==='replay'&&t<duration&&seen>=0){
+        const frame=Math.min(17,Math.floor(Math.max(0,t-.42)*18/6.20));
+        const changing=(t>2.4&&t<3.1)||(t>6&&t<7.55);
+        if(!changing&&saved===frame&&Math.abs(t-seen)<.25)return;
+      }
       seen=t;
       const m=phone.matches;
       const scale=clamp(Math.max(1,devicePixelRatio||1)*stage.clientWidth/(m?sw:w),1,2.5);
-      const result=WaveArt.draw(canvas,key,t,m,scale,options);
+      const result=WaveArt.draw(canvas,key,t,m,scale,{...options,pick:chosen});
       canvas.classList.add('ready');
       if(scrub&&result&&result.frame!==saved){
         saved=result.frame;
@@ -226,10 +257,10 @@
       suspend(){if(video&&!video.paused)video.pause()},
       done(){paint(duration,true)}
     });
+    if(key==='predict'||key==='scale')redraw.push(()=>paint(scene.t,true));
     WaveArt.load(key).then(()=>{loaded=true;paint(scene.t,true);Story.wake()}).catch(fallback);
     btn.onclick=()=>{
       options={};
-      if(hit)document.getElementById('where').textContent='Block 12, row 8. A is 153. B is 161.';
       seen=-1;scene.replay();
     };
     let width=0,resize=0;
@@ -246,29 +277,48 @@
       const explain=(x,y)=>{
         if(!loaded)return;
         x=clamp(x,0,15);y=clamp(y,0,15);
-        options={pick:[x,y]};scene.take(duration);
-        const arr=atob(PATCHES.crop.wave.noisy),v=(a,b)=>arr.charCodeAt(3*((y*2+b)*32+x*2+a)+1);
-        const a=(v(1,0)+v(0,1))/2,b=(v(0,0)+v(1,1))/2;
-        document.getElementById('where').textContent='Block '+(x+1)+', row '+(y+1)+'. A is '+a+'. B is '+b+'.';
+        follow(x,y);
+        scene.take(duration);
         paint(duration,true);
       };
       function choose(e){
         const b=hit.getBoundingClientRect();
         explain(Math.floor(16*(e.clientX-b.x)/b.width),Math.floor(16*(e.clientY-b.y)/b.height));
       }
+      // A vertical scroll on a phone must never select a block or skip the lesson.
       hit.addEventListener('pointerdown',e=>{
-        if(!e.isPrimary)return;
+        if(!e.isPrimary||e.button!==0||e.pointerType!=='mouse')return;
         if(scene.t<2.65&&!scene.locked)return;
         hit.setPointerCapture(e.pointerId);choose(e);
       });
-      hit.onpointermove=e=>{if(hit.hasPointerCapture(e.pointerId))choose(e)};
+      hit.onpointermove=e=>{
+        if(e.pointerType==='mouse'&&hit.hasPointerCapture(e.pointerId))choose(e);
+      };
+      function outputSite(e){
+        if(!loaded||scene.t<13.54)return;
+        const m=phone.matches,b=stage.getBoundingClientRect();
+        const u=(e.clientX-b.x)*(m?sw:w)/b.width,v=(e.clientY-b.y)*(m?sh:h)/b.height;
+        for(let j=0;j<2;j++){
+          const [x,y,size]=WaveArt.tileBounds(m,j);
+          if(u>=x&&u<x+size&&v>=y&&v<y+size)return [Math.floor(16*(u-x)/size),Math.floor(16*(v-y)/size)];
+        }
+      }
+      stage.addEventListener('pointermove',e=>{stage.style.cursor=outputSite(e)?'crosshair':''});
+      stage.addEventListener('click',e=>{
+        const pick=outputSite(e);
+        if(pick)explain(...pick);
+      });
       hit.onkeydown=e=>{
+        if(e.key==='Home'){e.preventDefault();explain(11,7);return}
         const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}[e.key];
         if(!mv)return;
         e.preventDefault();
-        const [x,y]=options.pick||[11,7];explain(x+mv[0],y+mv[1]);
+        const [x,y]=chosen;explain(x+mv[0],y+mv[1]);
       };
-      hit.onclick=e=>{if(e.detail===0)explain(...(options.pick||[11,7]))};
+      hit.onclick=e=>{
+        if(e.detail===0)explain(...chosen);
+        else if(scene.t>=2.65||scene.locked)choose(e);
+      };
     }
     if(scrub){
       scrub.oninput=()=>{
@@ -276,4 +326,5 @@
       };
     }
   }
+  if(window.PIXEL_TRACE)follow(...chosen);
 })();
