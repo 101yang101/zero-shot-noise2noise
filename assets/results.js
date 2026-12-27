@@ -26,10 +26,10 @@
   function summary(){
     const all=effects[current],budget=ticks[current].toLocaleString('en-US');
     if(pick<0){
-      explain.textContent=budget+' updates. '+all.filter(v=>v>0).length+' of 24 photographs improved. Mean change '+delta(mean(all))+' dB.';
+      explain.textContent='At '+budget+' updates, PSNR increased for '+all.filter(v=>v>0).length+' of 24 photographs. Mean change '+delta(mean(all))+' dB.';
     }else{
       const k=keys[pick],t=ticks[current];
-      explain.textContent='Kodak '+k.slice(-2)+' at '+budget+' updates. Pair only '+number(score('abl',k,t))+' dB. Both terms '+number(score('g25',k,t))+' dB ('+delta(all[pick])+' dB).';
+      explain.textContent='Kodak '+k.slice(-2)+' at '+budget+' updates. '+number(score('abl',k,t))+' dB with the residual loss alone, '+number(score('g25',k,t))+' dB with both losses ('+delta(all[pick])+' dB).';
     }
   }
   function pairing(index,instant=false){
@@ -41,7 +41,7 @@
     const H=thin?268:320,s=thin?15.5:18,x0=thin?42:62,x1=W-(thin?12:25),start=38,end=H-43;
     const x=k=>x0+(x1-x0)*k/23,y=q=>start+(1.08-q)/2.16*(end-start);
     const bar=y(0);
-    const alt='PSNR with both losses minus pair only at '+ticks[index]+' updates, in decibels. '+vals.filter(d=>d>0).length+' of 24 improved. Mean '+delta(m)+' dB.';
+    const alt='PSNR with both losses minus PSNR with the residual loss alone at '+ticks[index]+' updates, in decibels. '+vals.filter(d=>d>0).length+' of 24 improved. Mean '+delta(m)+' dB.';
     if(rebuild){
       let parts=label(1,16,'dB',ink,'start',580)+label(x1,16,'Photograph number',gray,'end');
       for(const v of [1,.5,0,-.5,-1]){
@@ -138,7 +138,7 @@
     }
     art+=label((pos(0)+pos(4))/2,H-9,thin?'Shared variance':'Fraction of noise variance shared within a block',gray);
     art+=label(pos(5),H-9,'100%',rust,'middle',560);
-    plot.innerHTML=draw(W,H,s,'Mean PSNR in dB and sample standard deviations over six print averages. '+
+    plot.innerHTML=draw(W,H,s,'Mean PSNR in dB and sample standard deviations across six print means. '+
       lab.map((l,i)=>l+' '+number(avg[i])+' ± '+number(spread[i])).join('. '),art);
     reveal(time);
   }

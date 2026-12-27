@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Technical notes and film — Zero-Shot Noise2Noise</title>
-  <meta name="description" content="A visual companion to the CVPR 2023 paper by Mansour and Heckel. Compare six prints, reproduce the Kodak24 results and test what happens when two views share noise.">
+  <title>Zero-Shot Noise2Noise — Methods, supplementary results and video</title>
+  <meta name="description" content="Derivations and experimental protocols for an independent study of ZS-N2N. Includes a one-minute video, Kodak24 ablations and measurements of cross-view noise correlation.">
   <meta name="theme-color" content="#fdfcf8">
-  <meta property="og:title" content="Zero-Shot Noise2Noise">
-  <meta property="og:description" content="A single-image denoising experiment, six woodblock prints and a test of spatial independence.">
+  <meta property="og:title" content="Zero-Shot Noise2Noise — Technical notes and video">
+  <meta property="og:description" content="Training objectives, reproducibility checks and supplementary results for ZS-N2N on Kodak24 and six Hokusai prints.">
   <meta property="og:image" content="https://101yang101.github.io/zero-shot-noise2noise/media/preview.jpg">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://101yang101.github.io/zero-shot-noise2noise/notes.html">
@@ -55,7 +55,7 @@
 <main id="main">
   <header class="note-title">
     <p><a href="index.html">Zero-Shot Noise2Noise</a></p>
-    <h1>Technical notes and film</h1>
+    <h1>Technical notes and video</h1>
   </header>
   <figure class="movie wide" id="film">
     <video id="study-film" controls muted autoplay playsinline preload="none" controlslist="nodownload" width="1920" height="1080" poster="media/poster.jpg" aria-label="A one-minute animation of denoising from a single picture">
@@ -66,58 +66,58 @@
       <track id="captions" kind="captions" srclang="en" label="English">
     </video>
     <div hidden id="film-drawing">
-      <canvas id="film-canvas" role="img" aria-label="One-minute illustrated film. A transcript follows."></canvas>
-      <button class="reprise" id="film-replay" aria-label="Replay the film" title="Replay"><svg class="icon"><use href="#repeat"/></svg></button>
+      <canvas id="film-canvas" role="img" aria-label="One-minute animation of ZS-N2N. A transcript follows."></canvas>
+      <button class="reprise" id="film-replay" aria-label="Replay the video" title="Replay"><svg class="icon"><use href="#repeat"/></svg></button>
     </div>
-    <figcaption><i>From one noisy image to two training views.</i> A one-minute silent film based on the wave experiments. <a href="media/transcript.txt">Transcript</a></figcaption>
+    <figcaption><i>From one noisy image to two training views.</i> A one-minute animation of the sampling procedure, both loss terms and the shared-noise experiment. <a href="media/transcript.txt">Transcript</a></figcaption>
   </figure>
 
   <section class="section" id="objective">
     <div class="measure">
       <h2>Training objective</h2>
-      <p>For each RGB channel, partition the noisy observation <i>y</i> into disjoint 2 × 2 blocks. Write the four pixels as <i>a, b</i> in the top row and <i>c, d</i> below. Averaging opposite corners gives two views.</p>
+      <p>The pair downsampler applies two fixed filters with stride 2 to each color channel of the noisy image <i>y</i>. Within a 2 × 2 block, let <i>a, b</i> denote the top row and <i>c, d</i> the bottom row. The corresponding pixels in the two views are the diagonal means below.</p>
       <div class="equations pair-eq">
         <div class="a">A = D₁(y) = (b + c) / 2</div>
         <div class="b">B = D₂(y) = (a + d) / 2</div>
       </div>
-      <p>A local plane <i>x(i, j) = u + vi + wj</i> has the same average <i>u + (v + w) / 2</i> on both diagonals. The equality fails for a checkerboard. A fine texture can therefore be mistaken for noise.</p>
+      <p>On a locally planar image <i>x(i, j) = u + vi + wj</i>, both diagonals of the unit square have mean <i>u + (v + w) / 2</i>. On a checkerboard, the samples on each diagonal have the same intensity, but the two diagonals differ. The two views can therefore disagree even in the absence of noise.</p>
       <figure class="example-pairs">
         <div><h3>Linear ramp</h3><div class="cells"><b>60</b><b>100</b><b>80</b><b>120</b></div><p><b class="a">A = 90</b> &nbsp; <b class="b">B = 90</b></p></div>
         <div><h3>Checkerboard</h3><div class="cells"><b>60</b><b>120</b><b>120</b><b>60</b></div><p><b class="a">A = 120</b> &nbsp; <b class="b">B = 60</b></p></div>
       </figure>
-      <h3>Prediction and consistency</h3>
-      <p>Let the residual network <i>f<sub>θ</sub></i> estimate noise, and let <i>g(z) = z − f<sub>θ</sub>(z)</i>. For the mean squared error <i>m</i> over pixels and channels, the two terms in <a href="https://arxiv.org/pdf/2303.11253#page=6">Mansour and Heckel, §3.2</a> are</p>
+      <h3>Residual and consistency losses</h3>
+      <p>Let <i>f<sub>θ</sub>(z)</i> estimate the noise in an image <i>z</i> and write the denoised image as <i>g(z) = z − f<sub>θ</sub>(z)</i>. We implement <a href="https://ieeexplore.ieee.org/document/10203304/">Eqs. (4) and (6) of Mansour and Heckel</a> using mean squared error <i>m</i> over spatial positions and color channels. The residual loss compares each denoised view with the other noisy view. The consistency loss compares two orders of denoising and downsampling.</p>
       <div class="equations">
-        <div>L<sub>pair</sub> = ½ [ m(g(A), B) <wbr>+ m(g(B), A) ]</div>
-        <div>L<sub>scale</sub> = ½ [ m(g(A), D₁(g(y))) <wbr>+ m(g(B), D₂(g(y))) ]</div>
-        <div>L = L<sub>pair</sub> + L<sub>scale</sub></div>
+        <div>L<sub>res</sub> = ½ [ m(g(A), B) <wbr>+ m(g(B), A) ]</div>
+        <div>L<sub>cons</sub> = ½ [ m(g(A), D₁(g(y))) <wbr>+ m(g(B), D₂(g(y))) ]</div>
+        <div>L = L<sub>res</sub> + L<sub>cons</sub></div>
       </div>
-      <p>Gradients flow through both paths. We use two 3 × 3 convolutions with 48 channels, each followed by a leaky ReLU with slope 0.2, and a final 1 × 1 RGB projection. The model has a 5 × 5 receptive field and 22,275 trainable parameters including biases.</p>
-      <h3>When a noisy target is useful</h3>
-      <p>Fix a clean scene. Write view B as a clean target <i>x<sub>B</sub></i> plus noise <i>ε<sub>B</sub></i>. If the target noise has conditional mean zero given A, the cross term in the expected squared error vanishes. For a fixed predictor,</p>
+      <p>The same weights are used in every evaluation of <i>g</i>. Gradients propagate through both branches of the consistency loss. The network has two 3 × 3 convolutional layers with 48 channels each, followed by a 1 × 1 projection to RGB. Each hidden layer uses a leaky ReLU with negative slope 0.2. The receptive field is 5 × 5 pixels. Including biases, the model has 22,275 trainable parameters.</p>
+      <h3>Why a noisy target can work</h3>
+      <p>For a fixed scene, write <i>B = x<sub>B</sub> + ε<sub>B</sub></i>, where <i>x<sub>B</sub></i> is the noise-free second view. If <i>E[ε<sub>B</sub> | A] = 0</i>, the cross term in the expected squared error vanishes for any fixed predictor <i>g</i>. This gives the <a href="https://proceedings.mlr.press/v80/lehtinen18a.html">Noise2Noise</a> identity for one direction of the residual loss.</p>
       <div class="equations"><div>E m(g(A), B) = E m(g(A), x<sub>B</sub>) <wbr>+ E m(ε<sub>B</sub>, 0).</div></div>
-      <p>The last term is independent of the predictor. This explains the appeal of a noisy target in expectation. A finite image can still be memorized. Clean diagonals can differ, and clipping near black or white can introduce bias. The argument concerns only the pair term.</p>
+      <p>The final term is independent of <i>g</i>, so the noisy and clean targets yield the same minimizers in expectation. This argument applies to the residual loss. It cannot rule out overfitting to one image, and <i>x<sub>B</sub></i> may differ from <i>x<sub>A</sub></i> near fine structures. Clipping the observations can also bias the noise near the intensity limits.</p>
       <h3 id="one-pixel">One pixel in both losses</h3>
       <div id="pixel-work">
-      <p>The <a href="index.html#pairing">wave example</a> starts at (400, 164) in the 1,120 × 624 noisy scan, counting from zero at the upper left. In this 32 × 32 crop we follow the block in <span data-k="cell">row 8, column 12</span>, counting from one. Its upper left pixel is at <span data-k="corner">(422, 178)</span> in the scan. Each view receives one pixel at <span data-k="point">(211, 89)</span>.</p>
-      <p>The opening illustration uses the displayed eight-bit values, so the green means are <span data-k="display">153 and 161</span>. The network uses the unrounded inputs. Here we express them on a 0–255 scale and round only the labels. A negative noise estimate makes the restored pixel brighter. Values beyond 0–255 are clipped only for the pictures.</p>
+      <p>The <a href="index.html#pairing">wave example</a> uses a 32 × 32 crop with upper-left corner (400, 164) in the 1,120 × 624 image. The selected block lies in <span data-k="cell">row 8, column 12</span> of the crop’s 16 × 16 grid, counting from one. The block starts at <span data-k="corner">(422, 178)</span> in the original image and supplies one pixel at <span data-k="point">(211, 89)</span> in each view. Image coordinates are zero-based (column, row).</p>
+      <p>The illustration averages the displayed 8-bit values and gives green-channel means of <span data-k="display">153 and 161</span>. The model uses floating-point inputs. Below, each label is rounded to two decimal places on a 0–255 scale. Subtracting a negative noise estimate increases the predicted intensity. We clip the displayed images after computing the losses.</p>
       <div class="equations">
         <div class="a" data-k="eqA">g(A) ≈ 152.89 − (−16.14) = 169.03</div>
         <div class="b" data-k="eqB">g(B) ≈ 161.13 − 2.86 = 158.27</div>
       </div>
-      <p>For <a href="index.html#prediction">cross-prediction</a>, compare <span data-k="pairA">169.03 with noisy B (161.13)</span> and <span data-k="pairB">158.27 with noisy A (152.89)</span>. For <a href="index.html#consistency">scale consistency</a>, keep the two predictions but change their targets. Denoising the full image first gives the following averages at that location.</p>
+      <p>For the <a href="index.html#prediction">residual loss</a>, compare <span data-k="pairA">169.03 with noisy B (161.13)</span> and <span data-k="pairB">158.27 with noisy A (152.89)</span>. For the <a href="index.html#consistency">consistency loss</a>, compare those same predictions with the corresponding diagonal means of the denoised full-resolution image.</p>
       <div class="equations">
         <div class="a" data-k="orderA">D₁(g(y)) ≈ (95.87 + 226.76) / 2 ≈ 161.32</div>
         <div class="b" data-k="orderB">D₂(g(y)) ≈ (222.69 + 100.47) / 2 ≈ 161.58</div>
       </div>
-      <p>These are single green-channel contributions. Training averages squared errors over both directions, all locations and all channels in a crop, on a 0–1 scale before output clipping. We computed these illustrations with the saved gallery weights on the complete observation and views. The displayed windows only change the framing.</p>
+      <p>These values describe one color channel at one position. We evaluated the saved model on the full image and its two views, cropping only for display. During training, the loss averages both directions over all channels and positions in a patch, with intensities scaled to [0, 1] and predictions left unclipped.</p>
       </div>
       <figure class="feature-strip">
         <h4>First hidden layer</h4>
         <img loading="lazy" width="512" height="128" src="media/lesson/layer1-a.webp" alt="Four first-layer responses to view A show the foam boundary as bright and dark ridges.">
         <h4>Second hidden layer</h4>
         <img loading="lazy" width="512" height="128" src="media/lesson/layer2-a.webp" alt="Four second-layer responses to the same crop of A. Some emphasize edges and others show broad areas of tone.">
-        <figcaption>Responses to view A. From each layer we show the four channels with the highest standard deviation in this 128 × 128 crop. Each uses its own 2nd to 98th percentile contrast range. The residual images on the main page use mid-gray plus twice the predicted noise.</figcaption>
+        <figcaption>Hidden activations for view A. For each layer we selected the four channels with the largest spatial standard deviation in this 128 × 128 crop. The display range runs from the 2nd to the 98th percentile of each channel, so brightness cannot be compared across maps.</figcaption>
       </figure>
     </div>
   </section>
@@ -125,12 +125,13 @@
   <section class="section" id="measurements">
     <div class="measure">
       <h2>Reproduction on Kodak24</h2>
-      <p>Each of the 24 photographs contributes a 256 × 256 center crop. We fit a fresh model for every observation, following the <a href="https://colab.research.google.com/drive/1i82nyizTdszyHkaHBuKPbWnTzao8HF9b">authors’ notebook</a>. Adam starts at 0.001. Its learning rate halves every 1,000 updates. We report the final prediction at update 3,000, with no model selection on the reference.</p>
-      <p>For RGB values in [0, 1], Gaussian noise has standard deviation σ / 255. We clip Gaussian observations before training on Kodak and the gallery. Poisson data follow Poisson(λ<i>x</i>) / λ and stay unclipped during training. We clip for scoring. PSNR is −10 log₁₀(MSE) in dB. For SSIM we average valid 11 × 11 Gaussian windows (standard deviation 1.5), then channels and images.</p>
+      <p>Following <a href="https://ieeexplore.ieee.org/document/10203304/">Section 4.2</a>, we used the central 256 × 256 pixels of each Kodak24 photograph. We initialized a new network for each image and noise setting. As in the <a href="https://colab.research.google.com/drive/1i82nyizTdszyHkaHBuKPbWnTzao8HF9b">authors’ implementation</a>, we used Adam with an initial learning rate of 0.001, halved every 1,000 updates. We evaluated the last iterate at 3,000 updates without selecting a checkpoint on the clean image.</p>
+      <p>For a clean RGB intensity <i>x</i> in [0, 1], we added Gaussian noise with standard deviation σ / 255 or sampled a Poisson count with mean λ<i>x</i> and divided it by λ. Gaussian observations were clipped to [0, 1] for Kodak24 and the gallery. Poisson observations were left unclipped for training.</p>
+      <p>We clipped both noisy inputs and denoised estimates to [0, 1] for scoring. For each image, PSNR in dB is −10 log₁₀(MSE), where MSE averages the squared error across RGB channels and pixels. We computed the <a href="https://ieeexplore.ieee.org/document/1284395">structural similarity index (SSIM)</a> on valid 11 × 11 windows with Gaussian weights (standard deviation 1.5 pixels), then averaged over windows and channels. Each photograph contributes equally to the reported means.</p>
     </div>
     <div class="reading-width">
       <!-- BEGIN benchmark -->
-        <table class="data "><caption>Mean PSNR (dB) and output SSIM on 24 photographs</caption>
+        <table class="data "><caption>Mean PSNR (dB) and SSIM on Kodak24</caption>
         <thead><tr>
         <th scope="col">Noise</th><th scope="col">Input</th><th scope="col">Ours</th><th scope="col">Paper</th><th scope="col">Δ</th><th scope="col">SSIM</th>
         </tr></thead><tbody>
@@ -144,15 +145,15 @@
         <!-- END benchmark -->
     </div>
     <div class="measure">
-      <p>A difference of 0.00 at two decimal places means agreement at the precision of the published table. The largest absolute gap is 0.39 dB for Gaussian σ = 10. The paper gives aggregate results and does not identify the exact random draws behind each mean.</p>
-      <h3 id="ab-data">Matched photographs at σ = 25</h3>
-      <p>Each pair uses the same noisy observation and the same initial weights. Here Δ is the PSNR with both loss terms minus the PSNR with only cross-prediction. Negative values favor cross-prediction alone. The average difference at the last update is +0.26 dB with sample standard deviation 0.36 dB.</p>
+      <p>Δ is our mean PSNR minus the value in <a href="https://ieeexplore.ieee.org/document/10203304/">Table 1 of the paper</a>. We computed differences before rounding. The largest absolute difference was 0.39 dB at σ = 10. Agreement to two decimal places at λ = 10 does not imply identical reconstructions. The authors report aggregate results, and our experiment uses one noise realization per image and setting.</p>
+      <h3 id="ab-data">Paired ablation at σ = 25</h3>
+      <p>We compared the residual loss alone (Res.) with both losses (Full), holding the noisy input and initial weights fixed for each image. Here Δ is the full model’s PSNR minus the residual-only model’s PSNR at the indicated update. At 3,000 updates, the mean paired difference was +0.26 dB with a sample standard deviation of 0.36 dB across photographs.</p>
     </div>
     <div class="reading-width paired-table">
       <!-- BEGIN pairs -->
-        <table class="data pairs"><caption>PSNR at 3,000 and effects at each budget (dB)</caption>
+        <table class="data pairs"><caption>PSNR at 3,000 updates and paired differences (dB)</caption>
         <thead><tr>
-        <th scope="col">ID</th><th scope="col">Pair</th><th scope="col">Both</th><th scope="col">Δ 1k</th><th scope="col">Δ 2k</th><th scope="col">Δ 3k</th>
+        <th scope="col">ID</th><th scope="col">Res.</th><th scope="col">Full</th><th scope="col">Δ 1k</th><th scope="col">Δ 2k</th><th scope="col">Δ 3k</th>
         </tr></thead><tbody>
         <tr><th scope="row">01</th><td>27.44</td><td>27.71</td><td>−0.05</td><td>+0.16</td><td>+0.28</td></tr>
         <tr><th scope="row">02</th><td>29.55</td><td>29.98</td><td>−0.01</td><td>+0.19</td><td>+0.43</td></tr>
@@ -182,10 +183,10 @@
         <!-- END pairs -->
     </div>
     <div class="measure">
-      <h3 id="oracle">A fixed budget versus choosing the best frame</h3>
-      <p>The last column below shows what happens if an observer with access to the clean target picks each image’s best score among the 24 saved states. This uses information unavailable to the denoiser. We exclude these selections from the comparison with the paper.</p>
+      <h3 id="oracle">Checkpoint selection using the reference image</h3>
+      <p>The first three score columns report mean PSNR at fixed training budgets. The last column selects the highest PSNR among 24 saved checkpoints separately for each photograph, then averages those maxima. This selection requires a clean reference and is excluded from our benchmark results.</p>
       <!-- BEGIN budget -->
-        <table class="data "><caption>PSNR at fixed steps and under selection (dB)</caption>
+        <table class="data "><caption>Mean PSNR (dB) at fixed and reference-selected checkpoints</caption>
         <thead><tr>
         <th scope="col">Noise</th><th scope="col">1,000</th><th scope="col">2,000</th><th scope="col">3,000</th><th scope="col">Best</th>
         </tr></thead><tbody>
@@ -197,18 +198,18 @@
         <tr><th scope="row">λ = 10</th><td>24.80</td><td>24.91</td><td>24.92</td><td>24.97</td></tr>
         </tbody></table>
         <!-- END budget -->
-      <p>Between updates 2,000 and 3,000, 23 of the 144 full-model runs gained more than 0.10 dB, while 13 lost more than 0.10 dB. All other changes lay inside that interval.</p>
-      <h3 id="device-check">Numerical repeatability</h3>
-      <p>We ran the six settings and ablation on one Intel GPU. In a separate CPU check on the first twelve photographs at σ = 25, the observation and initial weight hashes matched exactly. The mean absolute difference in final PSNR was 0.00854 dB and the maximum was 0.01968 dB. These repetitions are excluded from the main analysis. They describe the two runs and cannot isolate a hardware effect.</p>
+      <p>Between updates 2,000 and 3,000, PSNR increased by more than 0.10 dB in 23 of 144 runs and decreased by more than 0.10 dB in 13. The absolute change was at most 0.10 dB in the remaining 108 runs.</p>
+      <h3 id="device-check">Numerical agreement across devices</h3>
+      <p>We ran the benchmark and ablation on an Intel GPU, then repeated the full model on a CPU for the first 12 photographs at σ = 25. The noisy inputs and initial weights had identical hashes on both devices. The mean absolute difference in final PSNR was 0.00854 dB and the maximum was 0.01968 dB. These 12 additional fits check numerical agreement and are excluded from the benchmark means.</p>
     </div>
   </section>
 
   <section class="section" id="error-study">
     <div class="measure">
-      <h2>Structure in the noise</h2>
-      <p>The gallery used a different model for each of six 1,120 × 624 digital reproductions. Each update sampled one 128 × 128 patch at an even origin. After 3,000 updates, we ran the learned filter over the whole crop.</p>
+      <h2>Spatially correlated noise</h2>
+      <p>For the gallery, we added independent Gaussian noise (σ = 25) to six 1,120 × 624 images and trained one model per image. Each of the 3,000 updates used a random 128 × 128 patch. Sampling both coordinates from even indices kept the downsampling grid aligned. We evaluated the fitted network on the entire image.</p>
       <!-- BEGIN gallery -->
-        <table class="data "><caption>Gallery PSNR (dB) and final SSIM</caption>
+        <table class="data "><caption>Full-image PSNR (dB) and SSIM after 3,000 updates</caption>
         <thead><tr>
         <th scope="col">Print</th><th scope="col">Input</th><th scope="col">Output</th><th scope="col">SSIM</th>
         </tr></thead><tbody>
@@ -220,9 +221,10 @@
         <tr><th scope="row">Kajikazawa</th><td>20.32</td><td>29.60</td><td>0.742</td></tr>
         </tbody></table>
         <!-- END gallery -->
-      <p>For the grid experiment we took a fixed 128 × 128 detail of each print. We trained separate networks for 1,500 updates with six noise conditions and three paired random seeds per print. In each trial the draws and initialization were shared across conditions. We kept the noisy observations unclipped during fitting.</p>
+      <h3>Noise correlation at fixed variance</h3>
+      <p>We used a fixed 128 × 128 crop of each print for this separate experiment. Each crop had three trials with six noise conditions per trial, for a total of 108 fits. Within a trial, all six networks shared the same initial weights and underlying random draws. We trained for 1,500 updates per run. To preserve the specified noise covariance, we left the observations unclipped during training.</p>
       <h3>One trial on each print</h3>
-      <p>Each group shows the first of three trials. Five conditions vary the shared fraction of the noise variance. The last uses the same fully shared field as the fifth, shifted one pixel along both axes. All scores in the gallery below refer to individual runs.</p>
+      <p>The images below show the first trial for each print. The first five columns vary the fraction of noise variance shared within each 2 × 2 block. The sixth uses the same noise field as the fifth, shifted one pixel along each axis with periodic boundaries. The reported scores refer to individual runs.</p>
     </div>
     <figure class="contact reading-width note-figure" aria-label="First-trial details at six shared noise settings">
       <div class="print-picks thumbs" id="prints" role="group" aria-label="Select a print detail"></div>
@@ -244,15 +246,15 @@
         <button data-kind="out-error" aria-pressed="false">Output error</button>
       </div>
       <div id="error-scale" hidden aria-hidden="true"><span>0</span><i></i><span>0.20</span></div>
-      <p id="map-note">PSNR uses the original floating-point predictions after clipping, before display rounding.</p>
+      <p id="map-note">PSNR uses clipped floating-point intensities before conversion to 8-bit RGB.</p>
     </figure>
     <div class="measure">
-      <h3 id="all-conditions">The six conditions</h3>
-      <p>Each print contributes its mean over three runs. The ± values give the sample standard deviation across the six print means. The input PSNR before clipping ranged from 20.167 to 20.170 dB across the conditions. The table uses clipped values for scoring.</p>
+      <h3 id="all-conditions">Results across all trials</h3>
+      <p>We averaged three trials within each print and then averaged across the six prints. The ± values are sample standard deviations across the six print means. The correlation column reports the mean Pearson correlation of the noise in A and B at corresponding locations. Before clipping, mean input PSNR ranged from 20.167 to 20.170 dB across conditions. The table reports PSNR after clipping.</p>
     </div>
     <div class="reading-width">
       <!-- BEGIN conditions -->
-        <table class="data conditions"><caption>Correlation, PSNR (dB) and SSIM across the six prints</caption>
+        <table class="data conditions"><caption>Cross-view noise correlation, PSNR (dB) and SSIM</caption>
         <thead><tr>
         <th scope="col">Shared</th><th scope="col">Corr.</th><th scope="col">Input</th><th scope="col">Output ± SD</th><th scope="col">SSIM</th>
         </tr></thead><tbody>
@@ -266,27 +268,28 @@
         <!-- END conditions -->
     </div>
     <div class="measure">
-      <p>With fully shared blocks on the sampling grid, the noise in the two diagonal means is identical. The clean image values can still differ. In the aligned, fully shared condition, 11 of 18 trials gained a little PSNR, even as the mean fell below the mean input.</p>
-      <h3 id="proof">An exact failure case</h3>
-      <p>For each color channel, let <i>zᵢ</i> be an independent standard normal draw for each pixel and <i>u</i> another independent draw shared by all four pixels of one block. With <i>s = 25 / 255</i>, define</p>
+      <p>Under full sharing, the aligned condition improved PSNR in 11 of 18 trials, yet its mean PSNR fell 0.07 dB below the input. Shifting the same noise increased the three-trial mean for all six prints. Gains ranged from 1.42 dB on <i>The Waterwheel at Onden</i> to 4.82 dB on <i>Tago Bay near Ejiri on the Tōkaidō</i>.</p>
+      <h3 id="proof">When the identity map has zero loss</h3>
+      <p>Let ρ denote the fraction of the variance shared by a block. For each channel, sample independent standard normal variables <i>zᵢ</i> for each pixel and an independent standard normal variable <i>u</i> for each block. All four pixels in that block share <i>u</i>. We set <i>s = 25 / 255</i> and use the following noise model.</p>
       <div class="equations"><div>εᵢ = s ( √(1 − ρ) zᵢ + √ρ u ).</div></div>
-      <p>Each pixel retains variance <i>s²</i>. Each diagonal mean has variance <i>s²(1 + ρ) / 2</i>, and their covariance is <i>s²ρ</i>. The shared component cancels when we take the difference.</p>
+      <p>Each pixel has noise variance <i>s²</i>. When the noise blocks align with the sampling grid, each diagonal mean has noise variance <i>s²(1 + ρ) / 2</i> and the two noise means have covariance <i>s²ρ</i>. Subtraction cancels their shared component.</p>
       <div class="equations"><div>Corr(ε<sub>A</sub>, ε<sub>B</sub>) = 2ρ / (1 + ρ)</div><div>Var(ε<sub>A</sub> − ε<sub>B</sub>) = s²(1 − ρ)</div></div>
-      <p>Take a planar image, set ρ = 1 and align the grids. Before clipping, both views agree exactly on signal and noise. Setting the network’s predicted noise to zero makes <i>g(z) = z</i>. The two predictions match their targets, and the identity commutes with averaging. Both losses vanish while every noise value survives.</p>
-      <h3 id="lag">Where the dependence moves</h3>
-      <p>After a periodic one-pixel shift in each direction, one sampling square straddles four different noise blocks. At matching sites the diagonals use disjoint draws, so the theoretical correlation is zero. A horizontal or vertical neighbor in B shares one of the two draws in A. The covariance is <i>s² / 4</i> and the correlation is ½.</p>
-      <p>Let <i>T</i> be the center noise in A and <i>S</i> the sum of the four neighboring noise values in B. The two shared draws each enter <i>S</i> twice. Four others enter once. Hence Var(<i>T</i>) = <i>s² / 2</i>, Var(<i>S</i>) = <i>3s²</i> and Cov(<i>T</i>, <i>S</i>) = <i>s²</i>. Predicting <i>T</i> by <i>S / 3</i> cuts the expected squared error by two thirds relative to zero prediction. We measured a 66.5% reduction across 18 noise fields. This is a calculation on the simulated noise alone.</p>
+      <p>For a planar image with aligned blocks and ρ = 1, both views agree exactly on signal and noise. If <i>f<sub>θ</sub>(z) = 0</i>, the denoiser is the identity, <i>g(z) = z</i>. The residual loss vanishes because A = B. The consistency loss also vanishes because the identity commutes with downsampling. The identity map therefore attains the global minimum while retaining all the noise.</p>
+      <h3 id="lag">Correlation between neighboring pixels</h3>
+      <p>With ρ = 1, shifting the noise field one pixel along both axes makes each sampling block intersect four different noise blocks. The two diagonal means at the same location now use disjoint draws. One pixel in A and a horizontal or vertical neighbor in B still share one of their two draws. Their covariance is <i>s² / 4</i> and their correlation is ½.</p>
+      <p>Let <i>T</i> denote the noise at the center of A and <i>S</i> the sum of the four adjacent noise values in B. Each of the two draws in <i>T</i> enters <i>S</i> twice. Four other draws enter once. Thus Var(<i>T</i>) = <i>s² / 2</i>, Var(<i>S</i>) = <i>3s²</i> and Cov(<i>T</i>, <i>S</i>) = <i>s²</i>.</p>
+      <p>The least-squares coefficient for predicting <i>T</i> from <i>S</i> is Cov(<i>T</i>, <i>S</i>) / Var(<i>S</i>) = ⅓. Predicting <i>S / 3</i> reduces the expected squared error by two thirds relative to predicting zero. We measured a 66.5% reduction across 18 simulated noise fields. This calculation uses the noise alone and makes no assumption about what the network learned.</p>
     </div>
   </section>
 
   <section class="section" id="sensitivity">
     <div class="measure">
-      <h2>A closer look at the learned filter</h2>
-      <p>We froze the fitted weights from the first trial of each print and condition, giving 36 networks. Then we differentiated one restored value with respect to the same color channel at each of the 25 input positions that can affect it.</p>
-      <p>The maps average signed slopes across interior locations, channels and prints. In the training views, A and B receive equal weight. The center of an identity map would be 1 and the other 24 positions would be zero.</p>
+      <h2>Local sensitivity of the denoiser</h2>
+      <p>Does the trained denoiser use the neighboring pixels that share noise? We froze the weights from the first trial of each print and condition (36 networks). For each output channel, we computed the derivative of the denoised intensity with respect to the input in the same channel at each of the 25 positions in its receptive field.</p>
+      <p>Each map shows the mean signed derivative over interior pixels, color channels and prints. At the training resolution, A and B have equal weight. For an identity mapping the central derivative would be 1 and all other entries would be zero.</p>
     </div>
     <figure class="note-figure gradients wide">
-      <figcaption>Mean local slopes for independent, shared and shifted noise</figcaption>
+      <figcaption>Mean same-channel derivatives for three noise conditions</figcaption>
       <div class="maps" id="derivatives">
         <!-- BEGIN slopes -->
         <div class="map-row" data-scale="views"><div><h3>Independent</h3><div class="kernel"><span style="background:rgb(238,240,235);color:#132f44">0.007</span><span style="background:rgb(242,243,237);color:#132f44">0.002</span><span style="background:rgb(237,239,235);color:#132f44">0.008</span><span style="background:rgb(244,243,237);color:#132f44">−0.001</span><span style="background:rgb(237,239,235);color:#132f44">0.008</span><span style="background:rgb(241,242,237);color:#132f44">0.003</span><span style="background:rgb(230,235,232);color:#132f44">0.015</span><span style="background:rgb(223,229,228);color:#132f44">0.024</span><span style="background:rgb(232,236,232);color:#132f44">0.013</span><span style="background:rgb(242,242,237);color:#132f44">0.002</span><span style="background:rgb(233,236,233);color:#132f44">0.012</span><span style="background:rgb(216,224,225);color:#132f44">0.031</span><span style="background:rgb(111,151,175);color:#000">0.147</span><span style="background:rgb(214,223,224);color:#132f44">0.033</span><span style="background:rgb(231,235,232);color:#132f44">0.014</span><span style="background:rgb(242,243,237);color:#132f44">0.002</span><span style="background:rgb(233,236,233);color:#132f44">0.013</span><span style="background:rgb(222,229,228);color:#132f44">0.024</span><span style="background:rgb(231,235,232);color:#132f44">0.015</span><span style="background:rgb(241,242,237);color:#132f44">0.003</span><span style="background:rgb(238,240,235);color:#132f44">0.006</span><span style="background:rgb(244,244,238);color:#132f44">−0.001</span><span style="background:rgb(237,239,235);color:#132f44">0.008</span><span style="background:rgb(242,243,237);color:#132f44">0.002</span><span style="background:rgb(238,240,235);color:#132f44">0.006</span></div></div><div><h3>100% shared</h3><div class="kernel"><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(243,243,238);color:#132f44">0.001</span><span style="background:rgb(243,243,238);color:#132f44">0.001</span><span style="background:rgb(244,244,237);color:#132f44">−0.001</span><span style="background:rgb(244,244,238);color:#132f44">−0.001</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(244,243,237);color:#132f44">−0.001</span><span style="background:rgb(238,240,235);color:#132f44">0.007</span><span style="background:rgb(243,243,236);color:#132f44">−0.002</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(242,243,237);color:#132f44">0.002</span><span style="background:rgb(235,237,234);color:#132f44">0.010</span><span style="background:rgb(18,86,131);color:#fff">0.968</span><span style="background:rgb(235,238,234);color:#132f44">0.010</span><span style="background:rgb(242,243,237);color:#132f44">0.002</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(243,242,236);color:#132f44">−0.002</span><span style="background:rgb(237,239,235);color:#132f44">0.007</span><span style="background:rgb(244,243,237);color:#132f44">−0.002</span><span style="background:rgb(244,243,237);color:#132f44">−0.001</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(244,244,238);color:#132f44">−0.001</span><span style="background:rgb(243,243,237);color:#132f44">0.001</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span></div></div><div><h3>100% shifted</h3><div class="kernel"><span style="background:rgb(243,241,234);color:#132f44">−0.004</span><span style="background:rgb(236,225,217);color:#132f44">−0.026</span><span style="background:rgb(179,198,207);color:#132f44">0.072</span><span style="background:rgb(235,222,212);color:#132f44">−0.031</span><span style="background:rgb(243,241,235);color:#132f44">−0.004</span><span style="background:rgb(235,224,215);color:#132f44">−0.028</span><span style="background:rgb(222,191,177);color:#132f44">−0.075</span><span style="background:rgb(52,110,147);color:#fff">0.212</span><span style="background:rgb(221,190,175);color:#132f44">−0.076</span><span style="background:rgb(236,224,215);color:#132f44">−0.028</span><span style="background:rgb(176,197,206);color:#132f44">0.075</span><span style="background:rgb(41,102,142);color:#fff">0.225</span><span style="background:rgb(85,133,163);color:#000">0.176</span><span style="background:rgb(41,102,142);color:#fff">0.225</span><span style="background:rgb(177,197,206);color:#132f44">0.074</span><span style="background:rgb(236,224,215);color:#132f44">−0.028</span><span style="background:rgb(221,190,175);color:#132f44">−0.076</span><span style="background:rgb(53,111,148);color:#fff">0.211</span><span style="background:rgb(222,191,177);color:#132f44">−0.074</span><span style="background:rgb(235,223,213);color:#132f44">−0.030</span><span style="background:rgb(243,241,235);color:#132f44">−0.004</span><span style="background:rgb(235,223,213);color:#132f44">−0.030</span><span style="background:rgb(180,199,208);color:#132f44">0.071</span><span style="background:rgb(236,225,216);color:#132f44">−0.027</span><span style="background:rgb(243,240,234);color:#132f44">−0.005</span></div></div></div>
@@ -296,12 +299,12 @@
       <div id="sizes" class="steps" role="group" aria-label="Measurement scale">
         <button aria-pressed="true" data-key="views">Training views</button><button aria-pressed="false" data-key="full">Full resolution</button>
       </div>
-      <p>Blue is positive and red is negative. Color saturates at an absolute slope of 0.25. The scale changes the spatial unit of each step on the grid.</p>
+      <p>Blue indicates a positive derivative and red a negative one. Color saturates at an absolute value of 0.25. One grid step corresponds to one pixel at the selected resolution.</p>
     </figure>
     <div class="measure">
-      <p>In the training views the mean center slope drops from 0.968 to 0.176 when the shared grid moves. Four nearest neighbors then average 0.218. These sensitivities are local to a particular input and set of weights. Signed averages can cancel.</p>
+      <p>In the downsampled views, shifting the shared noise reduced the mean central derivative from 0.968 to 0.176. The mean across the four adjacent positions was 0.218 after the shift. These are local sensitivities at the observed inputs. Averaging signed derivatives can mask responses of opposite sign.</p>
       <!-- BEGIN details -->
-        <table class="data slopes"><caption>Mean slopes at the center and its four neighbors</caption>
+        <table class="data slopes"><caption>Mean derivatives at the center and its four neighbors</caption>
         <thead><tr>
         <th scope="col">Shared</th><th scope="col">View<br>center</th><th scope="col">View<br>near</th><th scope="col">Full<br>center</th><th scope="col">Full<br>near</th>
         </tr></thead><tbody>
@@ -313,25 +316,25 @@
         <tr><th scope="row">Shifted</th><td>0.176</td><td>0.218</td><td>0.109</td><td>0.219</td></tr>
         </tbody></table>
         <!-- END details -->
-      <p>We differentiate before clipping. The code checks the grouped computation against single-output backpropagation and a directional finite difference. A change in a derivative cannot establish that the network implements the predictor from the noise-only calculation.</p>
+      <p>We differentiated the output before clipping and checked the computation against single-output backpropagation and a directional finite difference. The spatial pattern of derivatives is consistent with sensitivity to adjacent pixels. It does not establish that the network implements the <a href="#lag">linear predictor derived for noise alone</a>.</p>
     </div>
   </section>
 
   <section class="section" id="sources">
     <div class="measure">
-      <h2>Study records and sources</h2>
-      <p>The <a href="https://github.com/101yang101/zero-shot-noise2noise/tree/main/experiments">reproduction guide</a> covers 144 benchmark fits, 24 paired ablations, six large prints and 108 experiments on details. Our <a href="https://github.com/101yang101/zero-shot-noise2noise/tree/main/data">measurement files</a> contain 282 final scores and 6,120 checkpoints. Run <code>python experiments/audit.py</code> in the repository to check the summaries using only the Python standard library.</p>
-      <p>The <a href="https://github.com/101yang101/zero-shot-noise2noise/blob/main/experiments/wave.ipynb">worked example</a> and <a href="https://github.com/101yang101/zero-shot-noise2noise/tree/main/experiments/weights">42 parameter sets</a> can reproduce the displayed print results without a new fit.</p>
-      <p>The <a href="index.html#lab">browser illustration</a> uses its own 16-channel network (2,819 parameters), 96 × 96 crop and 1,000 Adam updates at 0.002. A worker sees only an unclipped observation with independent noise at σ = 25. The residual display uses mid-gray for zero and twice the predicted amplitude. Its scores do not enter the tables above.</p>
+      <h2>Reproducibility and sources</h2>
+      <p>The <a href="https://github.com/101yang101/zero-shot-noise2noise/tree/main/experiments">experiment guide</a> documents 144 Kodak24 runs, 24 residual-only runs, six gallery runs and 108 runs with controlled noise correlations. The <a href="https://github.com/101yang101/zero-shot-noise2noise/tree/main/data">data files</a> contain 282 final scores and 6,120 checkpoint records. From the repository root, run <code>python experiments/audit.py</code> to verify the summaries using the Python standard library.</p>
+      <p>The <a href="https://github.com/101yang101/zero-shot-noise2noise/blob/main/experiments/wave.ipynb">wave notebook</a> reproduces the three-way comparison. The <a href="https://github.com/101yang101/zero-shot-noise2noise/tree/main/experiments/weights">42 sets of saved weights</a> cover the six full images and the first trial of all six conditions on each crop.</p>
+      <p>The <a href="index.html#lab">browser demonstration</a> uses a smaller network with 16 channels per hidden layer (2,819 parameters). It trains on one 96 × 96 patch with independent Gaussian noise (σ = 25) for 1,000 Adam updates at a learning rate of 0.002. The training worker receives only the unclipped noisy patch. Scores from this demonstration are excluded from the tables.</p>
       <h3>Images</h3>
-      <p>The prints belong to Katsushika Hokusai’s <i>Thirty-six Views of Mount Fuji</i>, ca. 1830–32. The scans are public domain under <a href="https://www.metmuseum.org/hubs/open-access">The Met’s Open Access program</a>. The experiments address synthetic corruption of digital images.</p>
+      <p>The six prints are from Katsushika Hokusai’s <i>Thirty-six Views of Mount Fuji</i>, ca. 1830–32. The Metropolitan Museum of Art provides the public-domain scans through its <a href="https://www.metmuseum.org/hubs/open-access">Open Access program</a>. We evaluate the removal of synthetic noise added to these scans.</p>
       <ol class="sources" id="source-list"><li><a href="https://www.metmuseum.org/art/collection/search/45434"><i>Under the Wave off Kanagawa</i></a> (JP1847). H. O. Havemeyer Collection, Bequest of Mrs. H. O. Havemeyer, 1929.</li><li><a href="https://www.metmuseum.org/art/collection/search/55736"><i>South Wind, Clear Sky</i></a> (JP2960). Henry L. Phillips Collection, Bequest of Henry L. Phillips, 1939.</li><li><a href="https://www.metmuseum.org/art/collection/search/56242"><i>The Waterwheel at Onden</i></a> (JP2967). Henry L. Phillips Collection, Bequest of Henry L. Phillips, 1939.</li><li><a href="https://www.metmuseum.org/art/collection/search/55735"><i>Ejiri in Suruga Province</i></a> (JP2953). Henry L. Phillips Collection, Bequest of Henry L. Phillips, 1939.</li><li><a href="https://www.metmuseum.org/art/collection/search/55228"><i>Tago Bay near Ejiri on the Tōkaidō</i></a> (JP1288). Rogers Fund, 1922.</li><li><a href="https://www.metmuseum.org/art/collection/search/56727"><i>Kajikazawa in Kai Province</i></a> (JP2581). The Howard Mansfield Collection, Purchase, Rogers Fund, 1936.</li></ol>
       <h3>References</h3>
       <ol class="sources">
-        <li>Mansour and Heckel. <a href="https://arxiv.org/abs/2303.11253">Zero-Shot Noise2Noise: Efficient Image Denoising without any Data.</a> CVPR, 2023. <a href="https://cvpr.thecvf.com/media/cvpr-2023/Slides/21064_2QXyUGU.pdf">Conference slides</a>.</li>
-        <li>Lehtinen et al. <a href="https://proceedings.mlr.press/v80/lehtinen18a.html">Noise2Noise: Learning Image Restoration without Clean Data.</a> ICML, 2018.</li>
-        <li>Huang et al. <a href="https://arxiv.org/abs/2101.02824">Neighbor2Neighbor: Self-Supervised Denoising from Single Noisy Images.</a> CVPR, 2021.</li>
-        <li>Wang et al. <a href="https://doi.org/10.1109/TIP.2003.819861">Image Quality Assessment: From Error Visibility to Structural Similarity.</a> IEEE Transactions on Image Processing, 2004.</li>
+        <li>Y. Mansour and R. Heckel. <a href="https://ieeexplore.ieee.org/document/10203304/">Zero-Shot Noise2Noise: Efficient Image Denoising without any Data</a>. CVPR, pp. 14018–14027, 2023. <a href="https://doi.org/10.1109/CVPR52729.2023.01347">doi:10.1109/CVPR52729.2023.01347</a>. <a href="https://cvpr.thecvf.com/media/cvpr-2023/Slides/21064_2QXyUGU.pdf">Conference slides</a>.</li>
+        <li>J. Lehtinen et al. <a href="https://proceedings.mlr.press/v80/lehtinen18a.html">Noise2Noise: Learning Image Restoration without Clean Data</a>. ICML, pp. 2965–2974, 2018.</li>
+        <li>T. Huang et al. <a href="https://ieeexplore.ieee.org/document/9577596/">Neighbor2Neighbor: Self-Supervised Denoising from Single Noisy Images</a>. CVPR, pp. 14776–14785, 2021.</li>
+        <li>Z. Wang et al. <a href="https://ieeexplore.ieee.org/document/1284395">Image Quality Assessment: From Error Visibility to Structural Similarity</a>. <i>IEEE Transactions on Image Processing</i>, 13(4), pp. 600–612, 2004.</li>
         <li><a href="https://r0k.us/graphics/kodak/">Kodak Lossless True Color Image Suite.</a> All 24 reference photographs are obtained separately from the original host.</li>
       </ol>
     </div>

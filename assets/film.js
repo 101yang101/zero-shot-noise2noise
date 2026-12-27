@@ -3,13 +3,13 @@
 (() => {
   'use strict';
   const scenes=[
-    ['title',   0,5, 'Zero-Shot Noise2Noise', 'Mansour & Heckel, CVPR 2023. A single noisy image supplies the training data.'],
-    ['sample',  5,17,'One block, two pixels', 'Every block contributes one pixel to each view. We follow the green channel.'],
-    ['predict',17,27,'Predicting the other view', 'The network uses the unrounded values at the same location. Gray represents zero noise.'],
-    ['scale',  27,35,'Reversing the order', 'View B uses the red diagonal. We repeat the same test on the blue diagonal for A.'],
-    ['fit',    35,43,'Training on the wave', 'Both losses have equal weight. We use the clean scan only to score the result.'],
-    ['offset', 43,51,'When the noise repeats', 'A single color represents one noise value. The letters mark the sampling positions.'],
-    ['replay', 51,60,'Three fits to the same detail', 'Higher PSNR means less error against the clean scan. Lower loss means better agreement in training.']
+    ['title',   0,5, 'Zero-Shot Noise2Noise', 'Mansour and Heckel (CVPR 2023) fit a denoiser to a single noisy image.'],
+    ['sample',  5,17,'One block, two pixels', 'Each 2 × 2 block yields one pixel in each view. The example shows the green channel.'],
+    ['predict',17,27,'The residual loss', 'The network uses the other noisy view as its target. Mid-gray denotes zero residual.'],
+    ['scale',  27,35,'The consistency loss', 'Both paths use the red diagonal for B. The same comparison applies to A.'],
+    ['fit',    35,43,'Denoising the full image', 'The two losses have equal weight. PSNR is measured against the reference scan.'],
+    ['offset', 43,51,'Spatially correlated noise', 'Colors denote noise samples. The sampling grid stays fixed as the noise shifts.'],
+    ['replay', 51,60,'Effect of noise correlation', 'The models start from the same weights. PSNR measures fidelity to the reference.']
   ];
   if(typeof window==='undefined'){module.exports=scenes;return}
   window.prepareFilm=async function(){
@@ -54,13 +54,13 @@
     phone.width=1080;phone.height=1920;
     const ctx=phone.getContext('2d',{alpha:false});
     const legend=[
-      ['Zero-Shot Noise2Noise','Mansour and Heckel, CVPR 2023','A denoiser learns from a single image.'],
-      ['One block, two pixels','Each view gets one pixel per block.','We follow the green channel.'],
-      ['Predicting the other view','The network uses unrounded values.','Gray represents zero noise.'],
-      ['Reversing the order','The red diagonal gives B.','Repeat the test on the blue pair for A.'],
-      ['Training on the wave','Both losses have equal weight.','The clean scan is only for scoring.'],
-      ['When the noise repeats','Each color stands for one noise value.','The letters mark the sampling sites.'],
-      ['Three fits to one detail','Lower loss means better agreement','between predictions and training targets.']
+      ['Zero-Shot Noise2Noise','Mansour and Heckel, CVPR 2023','Training uses a single noisy image.'],
+      ['One block, two pixels','Each block gives one pixel per view.','We follow the green channel.'],
+      ['The residual loss','The other view serves as the target.','Mid-gray denotes zero residual.'],
+      ['The consistency loss','The red diagonal defines view B.','The same test applies to view A.'],
+      ['Denoising the full image','Both losses have equal weight.','PSNR uses the reference scan.'],
+      ['Spatially correlated noise','Colors denote noise samples.','The sampling grid stays fixed.'],
+      ['Effect of noise correlation','All three networks start from','the same initial weights.']
     ];
     const portrait=time=>{
       const index=list.findIndex(([key,a,b])=>time<b);
@@ -86,14 +86,14 @@
       const y=(key==='title'||key==='replay'?434:526)-h*factor/2;
       ctx.drawImage(figure,(540-w*factor)/2,y,w*factor,h*factor);
       if(key==='title'){
-        place('No clean target enters training.',713,28,'SourceSerif');
+        place('Training requires no clean target.',713,28,'SourceSerif');
         place('Independent reproduction',771,23,'SourceSans',510,'#455e67');
       }
       if(key==='replay'){
-        place('Higher PSNR means less error.',735,26,'SourceSerif',520);
+        place('Higher PSNR means lower error.',735,26,'SourceSerif',520);
         if(t>6.3){
           ctx.globalAlpha*=smooth((t-6.3)/.65);
-          place('Shared noise costs 6.07 dB in this trial.',780,24,'SourceSans',580,'#a94220');
+          place('PSNR falls by 6.07 dB from left to center.',780,24,'SourceSans',580,'#a94220');
         }
       }
       ctx.restore();

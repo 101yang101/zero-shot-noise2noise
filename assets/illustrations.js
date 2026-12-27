@@ -290,11 +290,11 @@
       });
     }
     cue(p,m,s,[
-      [0,'Both views come from this patch of the noisy wave.'],
-      [2.35,'Read the green value in each of the four pixels.'],
-      [3.92,'Average the blue pair for one pixel in A.'],
-      [7.33,'The red pair fills the same position in B.'],
-      [10.55,'Repeat for all 256 blocks, in red, green and blue.'],
+      [0,'Both views come from the same noisy patch.'],
+      [2.35,'Each number is a green-channel value.'],
+      [3.92,'The blue pair sets the green value in A.'],
+      [7.33,'The red pair fills the matching cell in B.'],
+      [10.55,'Repeat for all 256 blocks and all three channels.'],
       [13.25,'This block fills row '+(py+1)+', column '+(px+1)+' in both views.']
     ],m?680:436);
     return {x:px,y:py,green};
@@ -355,13 +355,13 @@
     const effect=d=>Math.abs(d)<.005?'Almost no change at this pixel.':
       d<0?'Subtracting a negative value brightens the pixel.':'Subtracting a positive value darkens the pixel.';
     cue(p,m,s,[
-      [0,margin?'Show the same pixel with its full neighborhood.':'The network reads a 5 × 5 neighborhood in A.'],
+      [0,margin?'The marked pixel is shown with its neighbors.':'The network uses a 5 × 5 neighborhood in A.'],
       [2.05,'It estimates the noise at the marked pixel.'],
       [3.62,effect(info.a[1])],
-      [5.38,'Compare it with the same position in noisy B.'],
-      [7.67,'Swap the views and use the same network.'],
+      [5.38,'Compare restored A with noisy B at this pixel.'],
+      [7.67,'The same network now takes B as input.'],
       [9.30,'Subtract the noise estimate from B.'],
-      [10.98,'Now compare restored B with noisy A.']
+      [10.98,'Compare restored B with noisy A.']
     ],m?657:420);
     return {x,y,...result};
   }
@@ -467,8 +467,8 @@
     fade(focus,()=>txt(m?250:978,m?606:207,'vs.',m?26:30,textColor,520,'SourceSerif'));
     cue(p,m,s,[
       [0,'The red diagonal gives '+value(info.b[0])+' in noisy B.'],
-      [2.10,'Denoise B, as in the first comparison.'],
-      [3.87,'Now denoise the original image first.'],
+      [2.10,'Average first, then denoise B.'],
+      [3.87,'Now denoise first, then average.'],
       [5.52,'('+value(info.denoised[0])+' + '+value(info.denoised[3])+') / 2 ≈ '+value(info.b[3])],
       [7.77,'Compare these two estimates of the same pixel.']
     ],m?675:451);
@@ -518,9 +518,9 @@
     }
     cue(p,m,s,[
       [0,'Four pixels receive four independent noise values.'],
-      [1.87,'Sharing one value puts the same noise in A and B.'],
+      [1.87,'Both diagonals share the same noise sample.'],
       [4.08,'Shift the noise one pixel right and one down.'],
-      [7.24,'Now the four pixels belong to four different blocks.']
+      [7.24,'Each pixel now lies in a different noise block.']
     ],m?525:382);
     return {shift:move};
   }
@@ -565,9 +565,9 @@
       for(let a=0;a<=17;a++)ball(mix(left,right,a/17),scrubY,a===pick?6.3:3,a<=pick?blue:rule);
     }
     cue(p,m,options.frame==null?s:pick/17*6.55,[
-      [0,'Only the pattern of the noise changes between fits.'],
-      [2.68,'The foam clears most quickly on the left.'],
-      [6.30,'The middle fit has the lowest loss but the most error.']
+      [0,'The three inputs have the same noise variance.'],
+      [2.68,'Compare the residual noise along the crest.'],
+      [6.30,'Here, shared noise gave the lowest loss and PSNR.']
     ],m?429:518);
     return {step,frame:pick};
   }
@@ -591,7 +591,7 @@
       segment(x,ay(a),xx,ay(a),gray,1.1);
       txt(x-15,ay(a),a,22,textColor,470,'SourceSans','right');
     }
-    txt((x+xx)/2,top-37,'Whole image PSNR (dB)',24,ink,540);
+    txt((x+xx)/2,top-37,'Full-image PSNR (dB)',24,ink,540);
     segment(x,ay(input_psnr),xx,ay(input_psnr),clay,2,[5,5]);
     txt(xx-2,ay(input_psnr)+18,'Noisy input',20,clay,540,'SourceSans','right');
     for(let t of [1,10,100,3000])txt(ax(t),low+24,nice(t),20,textColor,470);

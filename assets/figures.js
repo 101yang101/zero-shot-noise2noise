@@ -6,6 +6,14 @@
   const {ease,clamp}=window.Story;
   const pressed=(buttons,current)=>buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===current)));
   const shots=window.STUDY.prints;
+  const details={
+    wave:$('print-detail')?.textContent,
+    fuji:'The snow streaks on Mount Fuji provide a fine-scale contrast with the broad red slope.',
+    wheel:'The narrow spokes of the waterwheel cross a region of nearly uniform color.',
+    wind:'The diagonal trunks and fine lines in the grass show detail at different scales.',
+    bay:'The snow line on Mount Fuji borders a broad area of nearly uniform sky.',
+    fisher:'Thin fishing lines run across the horizontal bands of color in the water.'
+  };
   let active=0,serial=0;
   const split=$('split'),wipe=$('wipe');
   function position(wipe,slider,cut){
@@ -55,6 +63,7 @@
       const place=()=>{
         if(id!==serial)return;
         active=index;
+        if($('print-detail'))$('print-detail').textContent=details[shot.id];
         $('before').src=left;$('after').src=right;
         $('before').alt=shot.title+', with added Gaussian noise';
         $('after').alt='Restoration of '+shot.title;

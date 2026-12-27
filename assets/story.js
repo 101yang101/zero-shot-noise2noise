@@ -43,12 +43,14 @@
     const available=Math.max(1,innerHeight-top);
     const ratio=visible/Math.max(1,Math.min(r.height,available));
     const centered=r.top+r.height*.5<=top+available*.66;
-    // A direct link can land low on a small screen. Keep the visibility
-    // threshold but allow the fully readable target to start there.
+    // A direct link can frame the whole image strip while the caption
+    // still sits below the fold on short screens.
     const target=job.anchor||job.el;
     const linked=target.id&&location.hash==='#'+target.id&&
       Math.abs(target.getBoundingClientRect().top-top)<48;
-    job.seen=ratio>=(job.seen ? .13 : job.minimum)&&(job.seen||job.minimum<.8||centered||linked);
+    const strip=linked&&job.content?.getBoundingClientRect();
+    const framed=strip&&strip.top>=top&&strip.bottom<=innerHeight;
+    job.seen=!!framed||(ratio>=(job.seen ? .13 : job.minimum)&&(job.seen||job.minimum<.8||centered||linked));
     update(job);
   }
   const layout=new ResizeObserver(()=>schedule());

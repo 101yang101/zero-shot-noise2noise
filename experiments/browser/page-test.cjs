@@ -14,6 +14,7 @@ const timings=process.argv.includes('--timings');
 const pages=process.argv.includes('--pages-only');
 const timeout=process.env.PROJECT_URL?105000:120000;
 const notes=new URL('notes.html',url).href;
+const publication='https://ieeexplore.ieee.org/document/10203304/';
 const widths=[320,360,390,430,600,680,681,768,820,980,1024,1220,1440,1920];
 const errors=[];
 const near=(a,b,eps)=>assert.ok(Math.abs(a-b)<=eps,String(a)+' differs from '+b);
@@ -35,6 +36,11 @@ async function open(browser,href,w=1440,opts={},noWorker=false){
   else await page.waitForLoadState('load');
   assert.equal(await page.locator('html').getAttribute('lang'),'en');
   assert.equal(await page.locator('a[download],details,select').count(),0);
+  const title=page.locator('a').filter({hasText:'Zero-Shot Noise2Noise: Efficient Image Denoising'});
+  assert.equal(await title.getAttribute('href'),publication);
+  if(new URL(href).pathname!==new URL(notes).pathname){
+    assert.equal(await page.getByRole('link',{name:'Paper',exact:true}).getAttribute('href'),publication);
+  }
   assert.doesNotMatch(await page.locator('body').innerText(),/[\u3400-\u9fff]|Download MP4|Experiment walkthrough|Save SVG/);
   assert.deepEqual(await page.evaluate(()=>Array.from(document.querySelectorAll('a[href^="#"]')).map(a=>a.hash).filter(h=>h&&!document.getElementById(h.slice(1)))),[]);
   return page;
@@ -85,10 +91,15 @@ async function article(b){
   await el('#split').press('ArrowLeft');
   const lock=await el('#split').inputValue();
   await p.waitForTimeout(300);assert.equal(await el('#split').inputValue(),lock);
+  const descriptions=new Set();
   for(const i of [1,2,3,4,5,0]){
     await el('#thumbs button').nth(i).click();
     await p.waitForFunction(i=>document.querySelector('#after').src.endsWith('/'+STUDY.prints[i].id+'-out.webp')&&!document.querySelector('#wipe').hasAttribute('aria-busy'),i);
+    const detail=await el('#print-detail').innerText();
+    assert.ok(detail.length>30);
+    descriptions.add(detail);
   }
+  assert.equal(descriptions.size,6);
   await el('#enlarge').click();
   for(const z of [2,4,1])await el('[data-zoom="'+z+'"]').click();
   await el('#reference').check();
@@ -261,6 +272,9 @@ async function savedFit(b){
   assert.match(await p.locator('#fit-status').innerText(),/recorded/);
   await p.locator('#again').click();await until(p,'live-training','recorded');
   await p.close();
+  const landscape=await open(b,new URL('#lab',url).href,720,{viewport:{width:720,height:540}},true);
+  await until(landscape,'live-training','recorded');
+  await landscape.close();
   console.log('The measured replay works when local training is unavailable');
 }
 async function stills(b){

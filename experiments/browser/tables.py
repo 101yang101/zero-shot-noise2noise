@@ -119,14 +119,14 @@ def slopes():
 
 
 tables={
-    'benchmark':tbl('Mean PSNR (dB) and output SSIM on 24 photographs',['Noise','Input','Ours','Paper','Δ','SSIM'],bench()),
-    'pairs':tbl('PSNR at 3,000 and effects at each budget (dB)',['ID','Pair','Both','Δ 1k','Δ 2k','Δ 3k'],pairs(),'pairs'),
-    'budget':tbl('PSNR at fixed steps and under selection (dB)',['Noise','1,000','2,000','3,000','Best'],stopped()),
-    'gallery':tbl('Gallery PSNR (dB) and final SSIM',['Print','Input','Output','SSIM'],gallery()),
+    'benchmark':tbl('Mean PSNR (dB) and SSIM on Kodak24',['Noise','Input','Ours','Paper','Δ','SSIM'],bench()),
+    'pairs':tbl('PSNR at 3,000 updates and paired differences (dB)',['ID','Res.','Full','Δ 1k','Δ 2k','Δ 3k'],pairs(),'pairs'),
+    'budget':tbl('Mean PSNR (dB) at fixed and reference-selected checkpoints',['Noise','1,000','2,000','3,000','Best'],stopped()),
+    'gallery':tbl('Full-image PSNR (dB) and SSIM after 3,000 updates',['Print','Input','Output','SSIM'],gallery()),
     'contact':contact(),
-    'conditions':tbl('Correlation, PSNR (dB) and SSIM across the six prints',['Shared','Corr.','Input','Output ± SD','SSIM'],conditions(),'conditions'),
+    'conditions':tbl('Cross-view noise correlation, PSNR (dB) and SSIM',['Shared','Corr.','Input','Output ± SD','SSIM'],conditions(),'conditions'),
     'slopes':maps(),
-    'details':tbl('Mean slopes at the center and its four neighbors',['Shared','View<br>center','View<br>near','Full<br>center','Full<br>near'],slopes(),'slopes')
+    'details':tbl('Mean derivatives at the center and its four neighbors',['Shared','View<br>center','View<br>near','Full<br>center','Full<br>near'],slopes(),'slopes')
 }
 notes=ROOT/'notes.html'
 text=notes.read_text('utf8')

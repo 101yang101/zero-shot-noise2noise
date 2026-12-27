@@ -1,6 +1,6 @@
 # Reproducing the measurements
 
-This is an independent implementation of Mansour and Heckel, [Zero-Shot Noise2Noise](https://arxiv.org/abs/2303.11253), CVPR 2023. See the [authors’ notebook](https://colab.research.google.com/drive/1i82nyizTdszyHkaHBuKPbWnTzao8HF9b) for their code. The [project page](https://101yang101.github.io/zero-shot-noise2noise/) separates the Kodak24 replication from the print gallery and the controlled noise experiment.
+This is an independent implementation of Mansour and Heckel, [Zero-Shot Noise2Noise](https://ieeexplore.ieee.org/document/10203304/), CVPR 2023. See the [authors’ notebook](https://colab.research.google.com/drive/1i82nyizTdszyHkaHBuKPbWnTzao8HF9b) for their code. The [project page](https://101yang101.github.io/zero-shot-noise2noise/) separates the Kodak24 replication from the print gallery and the controlled noise experiment.
 
 Run commands from the repository root. No package installation is needed to view the site. To inspect the published measurements with Python 3.10 or newer and its standard library, run
 
@@ -49,7 +49,7 @@ python experiments/sensitivity.py
 python experiments/audit.py
 ```
 
-The commands above match the published split across Intel Arc 130T (Kodak24, Python 3.12.7, PyTorch 2.12.1+xpu) and CPU (prints, Python 3.12.13, PyTorch 2.12.1+cpu). For a CPU-only run, remove both `--device xpu` flags. A compatible CUDA build can use `--device cuda`. The seeds and initial parameters are generated on CPU. Exact final scores can vary with hardware, PyTorch version and parallel reductions. Keep both sides of an ablation on the same backend. The device of every published fit is recorded in [scores.csv](../data/scores.csv).
+The commands above match the hardware used for our experiments on Intel Arc 130T (Kodak24, Python 3.12.7, PyTorch 2.12.1+xpu) and CPU (prints, Python 3.12.13, PyTorch 2.12.1+cpu). For a CPU-only run, remove both `--device xpu` flags. A compatible CUDA build can use `--device cuda`. The seeds and initial parameters are generated on CPU. Exact final scores can vary with hardware, PyTorch version and parallel reductions. Keep both sides of an ablation on the same backend. The device of every published fit is recorded in [scores.csv](../data/scores.csv).
 
 A full run involves 282 separate optimizations. Inspect the queue with `--list`, filter run IDs with `--match`, or take a disjoint range with `--start` and `--limit`. A completed fit is marked by an atomically written `metrics.json`. Rerunning the same command skips completed settings. Use a fresh `--out` when changing code, input data or protocols. Avoid launching two writers for the same run ID.
 
@@ -57,7 +57,7 @@ A full run involves 282 separate optimizations. Inspect the queue with `--list`,
 | --- | ---: | --- | ---: | --- |
 | `low`, `kodak`, `high` | 24 each | Gaussian σ = 10, 25, 50 | 3,000 | 256 × 256 center crop |
 | `poisson50`, `poisson25`, `poisson10` | 24 each | Poisson λ = 50, 25, 10 | 3,000 | 256 × 256 center crop |
-| `ablation` | 24 | Gaussian σ = 25, pair loss alone | 3,000 | Same observations and initializations as `kodak` |
+| `ablation` | 24 | Gaussian σ = 25, residual loss alone | 3,000 | Same observations and initializations as `kodak` |
 | `gallery` | 6 | Gaussian σ = 25 | 3,000 | One random 128 × 128 window per update |
 | `probe` | 6 × 3 trials × 6 conditions | Gaussian σ = 25, shared variance and grid offset | 1,500 | 128 × 128 print detail |
 
@@ -77,9 +77,9 @@ The fingerprint script regenerates the observation and initial weights on CPU in
 
 ### Network and objective
 
-[model.py](model.py) implements the two diagonal means using strided slices. For each block in row-major order `a, b, c, d`, the views are `A = (b + c)/2` and `B = (a + d)/2`. A residual CNN predicts noise with three convolutions, 3→48 (3 × 3), 48→48 (3 × 3) and 48→3 (1 × 1). All have biases. The first two use LeakyReLU with negative slope 0.2. The network contains 22,275 parameters.
+[model.py](model.py) implements the two diagonal means using strided slices. For each block in row-major order `a, b, c, d`, the views are `A = (b + c)/2` and `B = (a + d)/2`. The CNN estimates noise with three convolutions, 3→48 (3 × 3), 48→48 (3 × 3) and 48→3 (1 × 1). All have biases. The first two use LeakyReLU with negative slope 0.2. The network contains 22,275 parameters.
 
-For the estimate `g(z) = z − f(z)`, the cross-prediction term compares `g(A)` to `B` and `g(B)` to `A`. The consistency term compares the denoised views to the corresponding diagonal means of `g(y)`. Each term averages the two MSE values, implemented by stacking the directions along the batch dimension. The terms have equal weight and both paths carry gradients. The unit tests compare the loss values and gradients with an explicit grouped-convolution implementation.
+For the estimate `g(z) = z − f(z)`, the residual loss (Eq. 4) compares `g(A)` to `B` and `g(B)` to `A`. The consistency loss (Eq. 6) compares the denoised views to the corresponding diagonal means of `g(y)`. Each term averages the two MSE values, implemented by stacking the directions along the batch dimension. The terms have equal weight and both paths carry gradients. The unit tests compare the loss values and gradients with an explicit grouped-convolution implementation.
 
 Adam starts at 0.001 with default moment parameters. StepLR halves the rate after every 1,000 updates. Every reported reconstruction uses the last update. The clean reference is available only for synthesizing observations and evaluation. It never enters the optimizer, and there is no early stopping or test-time ensemble.
 
@@ -107,7 +107,7 @@ Two 3 × 3 convolutions and a pointwise head limit spatial support to 5 × 5. Gr
 * [scores.csv](../data/scores.csv) gives one row per fit. `level` means σ for Gaussian noise or λ for Poisson noise. `rho` is the common variance fraction. `shift` is the displacement in each axis. A zero `patch` means full-observation training. `raw_input_psnr` scores the tensor used for fitting before any *evaluation* clipping. `pair_corr` is the Pearson correlation of the two downsampled noise fields. `rgb_sha256` hashes the reference as contiguous H × W × 3 unsigned bytes.
 * The ablation plot holds the axes and 24 matched pairs fixed while switching between 1,000, 2,000 and 3,000 updates. Positive differences favor the full loss. A full update evaluates the network on the two views and the original image. Equal update counts therefore have different computational costs. The default comparison and tabulated final values use 3,000 updates.
 * The stopping-rule diagnostic first compares the same fits at fixed budgets of 1,000, 2,000 and 3,000 steps. We count changes from step 2,000 to the end outside a descriptive ±0.10 dB band. An additional comparison uses the 24 saved states of each full Kodak24 run. It reports the mean, across images, of each image’s maximum saved PSNR. This uses the clean reference for model selection and appears solely as a leakage diagnostic. Every comparison to the paper uses step 3,000.
-* [trajectories.csv](../data/trajectories.csv) records PSNR and both loss terms **after** the indicated update. For gallery fits, these diagnostics are evaluated on the complete 1,120 × 624 observation, while each optimizer update samples a patch with even origin. Window coordinates use the initialization seed plus 104729.
+* [trajectories.csv](../data/trajectories.csv) records PSNR and both loss terms **after** the indicated update. The columns `pair_loss` and `consistency_loss` correspond to the residual and consistency losses, respectively. For gallery fits, these diagnostics are evaluated on the complete 1,120 × 624 observation, while each optimizer update samples a patch with even origin. Window coordinates use the initialization seed plus 104729.
 * The sampling animation takes a 32 × 32 crop around the same center as the 128 × 128 probe. Each 2 × 2 block becomes a pixel in each 16 × 16 view. The diagonal means are computed from the displayed RGB bytes. The green-channel example preserves half-integers before display rounding. Block 12 of row 8 gives 153 and 161. The real-valued training views use the unrounded observation.
 * [prints.json](../data/prints.json) records the six public-domain Hokusai prints, accession numbers, source files, hashes, crop boxes and detail centers. These scans come from [The Metropolitan Museum of Art, Open Access](https://www.metmuseum.org/hubs/open-access). The included reference crops in `media/plates` and `media/details` suffice for all runs. To rebuild from the museum files, use `python experiments/prepare.py prints`. The crop uses left and top inclusive, right and bottom exclusive coordinates, followed by Lanczos resampling.
 * [export.py](export.py) writes lossless WebP comparisons, the measured frames used by the film, numeric data for the browser, parameter archives and both CSV files. The default export requires all 282 fits.

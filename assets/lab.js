@@ -26,7 +26,7 @@
     if(own){frozen=true;kill();state('held');return}
     kill();frame.classList.remove('started');
     track.style.transform='scaleX(1)';$('count').textContent='Denoised';
-    caption.textContent='Saved result of a 1,000-step browser fit on the wave.';
+    caption.textContent='Denoised wave patch after 1,000 updates (saved result).';
     state('still');
   }
   async function prepare(){
@@ -46,7 +46,7 @@
       $('live-residual').getContext('2d').drawImage(images[1],0,0);
       track.style.transform='scaleX(0)';
       frame.classList.add('started');$('count').textContent='0 steps';
-      caption.textContent='A 96 × 96 detail from the wave, with synthetic noise.';
+      caption.textContent='A 96 × 96 crop with additive Gaussian noise (σ = 25).';
     }catch{ /* The worker produces the same images on its first pass. */ }
   }
   function staticResult(){
@@ -86,7 +86,7 @@
       kill();state('recorded');figure.dataset.mode='replay';
       draw('live-in',y);frame.classList.add('started');
       elapsed=0;shown=-1;
-      caption.textContent='Showing 40 recorded snapshots from a 1,000-step fit on the wave.';
+      caption.textContent='Replaying 40 recorded checkpoints from 1,000 updates on the wave patch.';
       $('again').textContent=replayOnly?'Replay':'Train here';
       Story.wake();
     }catch{
@@ -133,7 +133,7 @@
         if(index===0){
           draw('live-in',y);
           frame.classList.add('started');
-          caption.textContent=own?'Training on a noisy center crop of your image.':'Training on the foam without the clean scan.';
+          caption.textContent=own?'Training on a noisy center crop of your image.':'Fitting the network to the noisy wave patch.';
         }
         draw('live-out',data.frame);draw('live-residual',removed(y,data.frame));
         $('count').textContent=index.toLocaleString('en-US')+(index===1?' step':' steps');
@@ -155,7 +155,7 @@
     if(active())start();else window.dispatchEvent(new Event('scroll'));
   }
   job=Story.watch(figure,{
-    anchor:$('lab'),minimum:.86,tick:showRecorded,
+    anchor:$('lab'),content:frame,minimum:.86,tick:showRecorded,
     enter(){
       if(phase==='ready'||phase==='still')start();
       else if(phase==='running')step();
