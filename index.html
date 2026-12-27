@@ -116,8 +116,8 @@
 
   <section id="lab" class="section">
     <div class="measure">
-      <h2>Watching the noise come off</h2>
-      <p><span class="js-only">A smaller network trains in your browser on a 96 × 96 crop. If training is slow or unavailable, a recording shows the same fit. Watch the foam in the middle image.</span><noscript>This saved browser run shows the foam in a 96 × 96 crop after 1,000 training steps.</noscript> The right-hand image shows what the network subtracts, with contrast increased to make faint traces of blue visible.</p>
+      <h2>Training on the wave</h2>
+      <p><span class="js-only">Watch the white foam emerge in the middle.</span><noscript>The middle image shows the saved result after 1,000 steps.</noscript> The right image shows the noise estimate at twice the contrast.</p>
     </div>
     <figure class="live wide" id="live-training" aria-label="Local training on a 96 by 96 patch">
       <div class="live-line" id="local-run">
@@ -133,7 +133,8 @@
       <span id="own-note" class="sr">The image stays on this device. A center crop is taken and synthetic noise is added.</span>
     </figure>
     <div class="measure">
-      <p>This example uses 16 channels and 1,000 updates. <span class="js-only">If you choose your own image, the browser adds noise to a center crop. The file stays on your device.</span> Our formal experiments use the paper’s larger network with 48 channels and 22,275 parameters.</p>
+      <p>For this example, a 16-channel network trains on a single 96 × 96 crop for 1,000 steps. <span class="js-only">It runs in your browser. A recording takes over if training is slow or unavailable. With your own image, the browser adds noise to a center crop and keeps the file on your device.</span></p>
+      <p>For the experiments that follow, we use the paper’s larger network with 48 channels and 22,275 parameters.</p>
     </div>
   </section>
 

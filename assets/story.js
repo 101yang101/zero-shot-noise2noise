@@ -43,7 +43,12 @@
     const available=Math.max(1,innerHeight-top);
     const ratio=visible/Math.max(1,Math.min(r.height,available));
     const centered=r.top+r.height*.5<=top+available*.66;
-    job.seen=ratio>=(job.seen ? .13 : job.minimum)&&(job.seen||job.minimum<.8||centered);
+    // A direct link can land low on a small screen. Keep the visibility
+    // threshold but allow the fully readable target to start there.
+    const target=job.anchor||job.el;
+    const linked=target.id&&location.hash==='#'+target.id&&
+      Math.abs(target.getBoundingClientRect().top-top)<48;
+    job.seen=ratio>=(job.seen ? .13 : job.minimum)&&(job.seen||job.minimum<.8||centered||linked);
     update(job);
   }
   const layout=new ResizeObserver(()=>schedule());
@@ -176,7 +181,8 @@
     }
   }
   const schedule=()=>{if(!scheduled){scheduled=true;requestAnimationFrame(reading)}};
-  addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule);reading();
+  addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule);
+  addEventListener('hashchange',schedule);reading();
   const enters=new IntersectionObserver(entries=>{
     for(const e of entries){
       if(!e.isIntersecting)continue;

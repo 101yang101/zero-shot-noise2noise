@@ -249,8 +249,8 @@ async function mobile(b){
   await p.close();
 }
 async function savedFit(b){
-  const p=await open(b,url,390,{},true);
-  await center(p,'live-training');
+  // The Training link should start the figure even on a short phone.
+  const p=await open(b,new URL('#lab',url).href,320,{viewport:{width:320,height:568}},true);
   await until(p,'live-training','recorded');
   await p.waitForFunction(()=>document.getElementById('count').textContent.includes('steps'));
   assert.ok(await p.locator('#live-out').isVisible());

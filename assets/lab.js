@@ -155,7 +155,7 @@
     if(active())start();else window.dispatchEvent(new Event('scroll'));
   }
   job=Story.watch(figure,{
-    minimum:.86,tick:showRecorded,
+    anchor:$('lab'),minimum:.86,tick:showRecorded,
     enter(){
       if(phase==='ready'||phase==='still')start();
       else if(phase==='running')step();
