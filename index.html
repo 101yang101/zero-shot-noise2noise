@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Zero-Shot Noise2Noise — An independent visual study</title>
   <meta name="description" content="A visual companion to the CVPR 2023 paper by Mansour and Heckel. Compare six prints, reproduce the Kodak24 results and test what happens when two views share noise.">
-  <meta name="theme-color" content="#fcfbf8">
+  <meta name="theme-color" content="#fdfcf8">
   <meta property="og:title" content="Zero-Shot Noise2Noise">
   <meta property="og:description" content="A single-image denoising experiment, six woodblock prints and a test of spatial independence.">
   <meta property="og:image" content="https://101yang101.github.io/zero-shot-noise2noise/media/preview.jpg">
@@ -15,573 +15,226 @@
   <link rel="canonical" href="https://101yang101.github.io/zero-shot-noise2noise/">
   <link rel="icon" href="assets/mark.svg">
   <link rel="stylesheet" href="assets/style.css">
-  <link rel="preload" href="media/thumbs/wave.webp" as="image" fetchpriority="high">
-  <noscript><link rel="stylesheet" href="assets/reading.css"></noscript>
+  <script>if(document.documentElement.classList)document.documentElement.classList.add('js')</script>
   <script defer src="data/study.js"></script>
   <script defer src="data/dependence.js"></script>
-  <script defer src="data/sensitivity.js"></script>
+  <script defer src="data/browser.js"></script>
   <script defer src="data/patches.js"></script>
   <script defer src="assets/kernel.js"></script>
-  <script defer src="data/captions.js"></script>
-  <script defer src="assets/print-figures.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/story.js"></script>
   <script defer src="assets/figures.js"></script>
   <script defer src="assets/results.js"></script>
+  <script defer src="assets/small-model.js"></script>
   <script defer src="assets/lab.js"></script>
 </head>
 <body id="top">
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <symbol id="doc" viewBox="0 0 24 24"><path d="M5 2.7h9L19 8v13.3H5zM14 3v5h5M8 12h8m-8 4h6"/></symbol>
   <symbol id="jump" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
-  <symbol id="code" viewBox="0 0 24 24"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14.5 3l-5 18"/></symbol>
-  <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M10 8.5v7l6-3.5z" fill="currentColor" stroke-width="1"/></symbol>
   <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></symbol>
-  <symbol id="save" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 15v6h16v-6"/></symbol>
-  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="1"/><path d="M16 5V3H3v13h2"/></symbol>
   <symbol id="prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
   <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
-  <symbol id="book" viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1 0-4h13M9 3v14"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
+  <symbol id="resume" viewBox="0 0 24 24"><path d="m6 4 13 8-13 8Z" fill="currentColor"/></symbol>
+  <symbol id="repeat" viewBox="0 0 24 24"><path d="M4.5 10a8 8 0 1 1 1 7M4.5 3v7h7"/></symbol>
+  <symbol id="contents" viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h18"/></symbol>
 </svg>
-<a class="skip" href="#viewer">Skip to the comparison</a>
-<header class="mast">
-  <div class="mast-in">
-    <a class="brand" href="#top"><img width="25" height="25" src="assets/mark.svg" alt="">ZS-N2N</a>
-    <nav aria-label="Contents" id="nav">
-      <a href="#method">Method</a><a href="#results">Results</a><a href="#noise">Noise study</a><a href="#lab">Live demo</a><a href="#citation">Citation</a>
-    </nav>
-    <a class="paper-top" href="https://arxiv.org/abs/2303.11253">Paper <svg class="icon"><use href="#jump"/></svg></a>
-    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav">Contents <span>+</span></button>
-  </div>
-</header>
-<main>
+<a class="skip" href="#main">Skip to article</a>
+<header class="mast"><div class="mast-in">
+  <a class="brand" href="#top"><img width="22" height="22" src="assets/mark.svg" alt="">ZS-N2N</a>
+  <nav aria-label="Contents" id="nav"><a href="#method">Method</a><a href="#lab">Training</a><a href="#results">Results</a><a href="#noise">Shared noise</a><a href="notes.html#objective">Notes</a></nav>
+  <button class="motion" id="motion" aria-label="Pause motion" title="Pause motion"><svg class="icon"><use href="#pause"/></svg><span>Pause motion</span></button>
+  <button class="menu-toggle" id="menu" aria-label="Contents" aria-controls="nav" aria-expanded="false"><svg class="icon"><use href="#contents"/></svg></button>
+</div><span class="progress" aria-hidden="true"></span></header>
+<main id="main">
   <header class="title">
-    <p class="eyebrow"><span>CVPR 2023</span><i></i>Independent reproduction</p>
     <h1>Zero-Shot Noise<span>2</span>Noise</h1>
     <p class="subtitle">Efficient Image Denoising without any Data</p>
-    <p class="authors">Youssef Mansour <span aria-hidden="true">&amp;</span><span class="sr">and</span> Reinhard Heckel</p>
-    <div class="resources">
-      <a href="https://arxiv.org/pdf/2303.11253"><svg class="icon"><use href="#doc"/></svg>Paper <small>PDF</small></a>
-      <a href="https://colab.research.google.com/drive/1i82nyizTdszyHkaHBuKPbWnTzao8HF9b"><svg class="icon"><use href="#book"/></svg>Authors’ notebook</a>
-      <a href="https://github.com/101yang101/zero-shot-noise2noise"><svg class="icon"><use href="#code"/></svg>Our code</a>
-      <a href="#film" data-film><svg class="icon"><use href="#play"/></svg>Video</a>
-    </div>
+    <p class="authors">Youssef Mansour <i>&amp;</i> Reinhard Heckel <span>CVPR 2023</span></p>
+    <p class="resources"><a href="https://arxiv.org/abs/2303.11253">Paper</a><a href="https://colab.research.google.com/drive/1i82nyizTdszyHkaHBuKPbWnTzao8HF9b">Authors’ code</a><a href="https://github.com/101yang101/zero-shot-noise2noise">Our code</a><a href="notes.html#film">Film</a></p>
+    <p class="lead">The network learns from one noisy image. We keep the clean scan for scoring. In this independent reproduction, we ask what happens when the noise repeats.</p>
   </header>
 
   <figure class="gallery wide" id="viewer" aria-labelledby="gallery-caption">
-    <div class="wipe" id="wipe" style="--cut:34%">
-      <img class="under" alt="Denoised detail from The Great Wave" id="after" src="media/gallery/wave-out.webp" width="1120" height="624" fetchpriority="high" draggable="false">
+    <div class="wipe" id="wipe" style="--cut:41%">
+      <img class="under" alt="Denoised image of the Great Wave" id="after" src="media/gallery/wave-out.webp" width="1120" height="624" fetchpriority="high" draggable="false">
       <img class="over" alt="The same print with synthetic Gaussian noise" id="before" src="media/gallery/wave-in.webp" width="1120" height="624" fetchpriority="high" draggable="false">
-      <span class="badge tag-a" id="before-tag">Noisy input <small>21.20 dB</small></span>
-      <span class="badge tag-b" id="after-tag">ZS-N2N <small>28.88 dB</small></span>
+      <span class="badge tag-a" id="before-tag">Noisy input</span>
+      <span class="badge tag-b" id="after-tag">Denoised</span>
       <span class="divider"><span><svg class="icon"><use href="#prev"/></svg><svg class="icon"><use href="#next"/></svg></span></span>
-      <input aria-label="Slide to compare noisy and restored pixels" id="split" type="range" min="0" max="100" value="34" step="0.5">
+      <input aria-label="Slide to compare noisy and restored pixels" id="split" type="range" min="0" max="100" value="41" step="0.5">
       <button class="enlarge" id="enlarge" aria-label="Enlarge the comparison" title="Enlarge comparison"><svg class="icon"><use href="#expand"/></svg></button>
     </div>
-    <div class="gallery-controls">
-      <div class="thumbs" role="group" aria-label="Choose a print" id="thumbs"></div>
-      <div class="compare-controls">
-        <label for="versus">Compare with</label>
-        <select id="versus" aria-label="Left side of comparison">
-          <option value="in">Noisy input</option><option value="ref">Reference</option>
-        </select>
-      </div>
+    <div class="gallery-foot">
+      <div class="thumbs" id="thumbs" role="group" aria-label="Prints by Katsushika Hokusai"></div>
+      <figcaption id="gallery-caption"><span id="print-caption" aria-live="polite">Hokusai, <a href="https://www.metmuseum.org/art/collection/search/45434"><i>Under the Wave off Kanagawa</i></a></span></figcaption>
     </div>
     <p id="load-error" role="status" hidden></p>
-    <figcaption id="gallery-caption"><b>Fig. 1</b> <span id="print-caption" aria-live="polite">Hokusai, <a href="https://www.metmuseum.org/art/collection/search/45434"><i>Under the Wave off Kanagawa</i></a>.</span> <span class="dynamic">Drag the divider to compare. </span><span id="print-notes">Follow the fine blue hooks along the breaking crest. Gaussian noise, σ = 25.</span> <a href="#pairing">Inspect the pixels</a></figcaption>
   </figure>
-  <noscript><p class="text read-note">You are viewing the static figures. Enable JavaScript for interactive comparisons and local training. <a href="data/scores.csv">Run table</a> · <a href="media/study.mp4">Film</a> · <a href="media/transcript.txt">Transcript</a></p></noscript>
-
-  <div class="overview wide" id="overview">
-    <div>
-      <h2>A single noisy observation</h2>
-      <p>A denoiser usually learns from many examples. Mansour and Heckel start with the image they want to restore. They turn neighboring pixels into two views, then fit a small network to predict one from the other.</p>
-      <p>In the wave print, the two views share the curve of the foam. What if they also share the noise? We reproduce the paper’s Kodak24 tests and use six woodblock prints to study where the method breaks down.</p>
-    </div>
-    <figure id="film">
-      <a class="poster" href="media/study.mp4" data-film aria-label="Play film, a one-minute walkthrough">
-        <img src="media/poster.jpg" width="960" height="540" alt="The Great Wave with two diagonal pixel pairs traced to their means" loading="lazy">
-        <span><svg class="icon"><use href="#play"/></svg>Play film</span>
-      </a>
-      <figcaption>Experiment walkthrough <a href="media/study.mp4" download>Download MP4 <svg class="icon"><use href="#save"/></svg></a></figcaption>
-    </figure>
+  <div class="measure intro">
+    <p>Look at the small blue hooks in the foam. We added speckles to a digital scan of Hokusai’s print using independent Gaussian noise (σ = 25 on a 0–255 scale). Each of the six prints gets a new network, trained from scratch on patches from that print. There is no external training set.</p>
   </div>
 
-  <section class="chapter" id="method">
-    <header class="chapter-title">
-      <span class="eyebrow">01 <i></i> Method</span>
-      <h2>One image, two training views</h2>
-      <p>In each 2 × 2 block, average the two pixels on one diagonal to make <span class="a math">A</span>. Average the other diagonal to make <span class="b math">B</span>. Repeat for each color channel. Each view is half as wide and half as tall as the original. <span class="dynamic">Select a block in the 32 × 32 crop to see where its averages land.</span></p>
-    </header>
-    <noscript>
-      <figure class="wide fixed-plate"><a href="media/figures/pair.svg"><img src="media/figures/pair.svg" width="1000" height="578" loading="lazy" alt="A 32 by 32 crop, the two diagonal means and their absolute difference"></a>
-        <figcaption><b>Fig. 2</b> In block (9, 8), the green channel gives (255 + 232) / 2 = 243.5 and (255 + 227) / 2 = 241.</figcaption>
-      </figure>
-    </noscript>
-    <figure class="plate wide" id="pairing">
-      <div class="figure-tools">
-        <div class="tabs" role="group" aria-label="Source pattern" id="patterns">
-          <button data-mode="noisy" aria-pressed="true">Noisy print</button><button data-mode="reference" aria-pressed="false">Reference</button><button data-mode="ramp" aria-pressed="false">Ramp</button><button data-mode="checker" aria-pressed="false">Checkerboard</button>
-        </div>
-        <button class="minor" id="scan" aria-pressed="false"><svg class="icon"><use href="#play"/></svg><span>Scan blocks</span></button>
-      </div>
-      <div class="pair-demo">
-        <div class="tile">
-          <canvas id="patch" width="384" height="384" tabindex="0" role="group" aria-label="32 by 32 patch. Click a block or use the arrow keys to move."></canvas>
-          <span>Choose a block <output id="coords"></output></span>
-        </div>
-        <div id="pair-grid">
-          <svg id="pair-lines" viewBox="0 0 494 228" aria-hidden="true">
-            <path d="M179 64H230Q244 64 252 52L259 42Q266 33 280 33H300" class="route-a"/>
-            <path d="M179 164H230Q244 164 252 176L259 186Q266 195 280 195H300" class="route-b"/>
-          </svg>
-          <div class="cells" id="cells" role="group" aria-label="Pixel values in row order">
-            <span class="cell b"></span><span class="cell a"></span><span class="cell a"></span><span class="cell b"></span>
-          </div>
-          <div class="means">
-            <div class="a"><span>View A</span><span id="eq-a"></span></div>
-            <div class="b"><span>View B</span><span id="eq-b"></span></div>
-          </div>
-        </div>
-      </div>
-      <div class="downsampled" id="small-views">
-        <div class="microviews">
-          <div><span class="sample-square"><canvas width="16" height="16" id="view-a" role="img" aria-label="First diagonal averages"></canvas></span><b class="a">View A</b></div>
-          <div><span class="sample-square"><canvas width="16" height="16" id="view-b" role="img" aria-label="Second diagonal averages"></canvas></span><b class="b">View B</b></div>
-          <div><span class="sample-square"><canvas width="16" height="16" id="view-gap" role="img" aria-label="Absolute difference of diagonal means in the green channel"></canvas></span><b>|A − B|</b></div>
-        </div>
-        <div class="diagonal-note">
-          <h3 id="region-label">The Great Wave · 16 × 16 views</h3>
-          <p id="gap-report"></p>
-          <div class="gap-controls"><button type="button" id="gap-max">Find largest gap</button><a href="#viewer" id="choose-print">Change print</a></div>
-        </div>
-      </div>
-      <figcaption><b>Fig. 2</b> <span id="pair-legend" aria-live="polite"></span> <span id="pair-explain"></span> <button class="figure-export" type="button" id="export-pair" aria-label="Save SVG of the current sampling diagram" hidden>Save SVG <svg class="icon"><use href="#save"/></svg></button></figcaption>
-    </figure>
-    <div class="copy-with-note wide">
-      <div>
-        <h3>When do the diagonals agree?</h3>
-        <p><span class="dynamic">Try the ramp. </span>On a plane, both diagonals average to the value at the center of the block, even on a steep slope. A checkerboard gives the opposite result. The two views disagree even if the original pattern is perfectly clean.</p>
-      </div>
-      <aside aria-label="Planar signal assumption"><strong>A local approximation</strong>For a plane <span class="math">x(i, j) = u + vi + wj</span>, either diagonal gives <span class="math">u + (v + w)/2</span>. More generally, any sum of a row pattern and a column pattern gives equal means. The gap depends on how the horizontal change differs between rows.</aside>
+  <section id="method" class="section">
+    <div class="measure">
+      <h2>Where the second image comes from</h2>
+      <p>Give a network the same picture as both input and target, and it can reach zero training error by copying every speck. A second photograph would help. The wave would stay in place, but the specks would fall elsewhere.</p>
+      <p>Mansour and Heckel make two smaller views from a single picture. In every <strong>2 × 2 block</strong>, they average the two pixels on the <b class="a">blue diagonal</b> for view A and the other two on the <b class="b">red diagonal</b> for view B.</p>
     </div>
-    <div class="text method-intro">
-      <h3>What the network learns</h3>
-      <p>The network <span class="math">f<sub>θ</sub></span> estimates the noise. Subtracting it gives a restored image <span class="math">g<sub>θ</sub>(z) = z − f<sub>θ</sub>(z)</span>. Two losses train the same weights. <span class="dynamic">Switch between them to follow each comparison.</span></p>
-    </div>
-    <noscript>
-      <figure class="text fixed-plate">
-        <p class="formula">L<sub>pair</sub> = ½ [ MSE(g(A), B) + MSE(g(B), A) ]</p>
-        <p class="formula">L<sub>scale</sub> = ½ [ MSE(g(A), D₁(g(y))) + MSE(g(B), D₂(g(y))) ]</p>
-        <figcaption><b>Fig. 3</b> Write A = D₁(y), B = D₂(y). The first loss predicts one view from the other. The second compares downsampling before and after restoration. MSE denotes mean squared error.</figcaption>
-      </figure>
-    </noscript>
-    <figure class="plate wide paths">
-      <div class="tabs" id="loss-toggle" role="group" aria-label="Loss term">
-        <button aria-pressed="true" data-path="pair">Cross-prediction</button>
-        <button aria-pressed="false" data-path="scale">Scale consistency</button>
-      </div>
-      <div id="route-diagram"></div>
-      <div class="equation" id="loss-eq"></div>
-      <figcaption><b>Fig. 3</b> <span id="loss-desc" aria-live="polite"></span></figcaption>
+    <div id="film" class="anchor"></div>
+    <figure class="art wide art-sample" id="pairing" data-art="sample" aria-label="The green values 69 and 237 average to 153 in A. The other diagonal, 207 and 115, gives 161 in B.">
+      <div class="stage"><picture><source media="(max-width: 680px)" srcset="media/figures/sample-mobile.webp"><img src="media/figures/sample.webp" alt="The green values 69 and 237 average to 153 in A. The other diagonal, 207 and 115, gives 161 in B." loading="lazy"></picture><video id="sampling" muted autoplay playsinline disablepictureinpicture preload="none" poster="media/figures/sample.webp" aria-hidden="true" tabindex="-1" width="1620" height="658"><source data-src="media/sampling.mp4" type="video/mp4"><source data-src="media/sampling.webm" type="video/webm"></video><canvas aria-hidden="true"></canvas></div>
+      <button type="button" class="hit-block" aria-label="Choose a two by two block with the arrow keys" aria-describedby="where" title="Choose a block"></button>
+      <span class="sr" id="where" aria-live="polite">Block 12, row 8. The two averages are 153 and 161.</span>
+      <button type="button" class="reprise" aria-label="Replay this animation" title="Replay"><svg class="icon"><use href="#repeat"/></svg></button>
     </figure>
-    <div class="copy-with-note wide">
-      <div>
-        <p>The final objective adds the two losses with equal weight. Only the consistency term feeds the full image into the network during whole-image training. After fitting, we apply <span class="math">g<sub>θ</sub></span> to the original noisy image once.</p>
-        <details class="equation-note"><summary>Why can a noisy target work?</summary>
-          <p>Write <span class="math">B = s<sub>B</sub> + ε<sub>B</sub></span>. For a fixed predictor and a fixed scene, if the target noise has zero conditional mean given <span class="math">A</span>, the cross term in the squared error vanishes.</p>
-          <p class="formula">E[(g(A) − B)²] = E[(g(A) − s<sub>B</sub>)²] + E[ε<sub>B</sub>²]</p>
-          <p>The last term is constant with respect to the predictor. The argument concerns expected loss. With a single finite image, a fitted network can still memorize noise, and the two clean views can differ. <a href="https://proceedings.mlr.press/v80/lehtinen18a.html">Noise2Noise</a> supplies the starting argument. <a href="https://arxiv.org/abs/2101.02824">Neighbor2Neighbor</a> motivates constructing views from neighboring pixels.</p>
-        </details>
-      </div>
-      <aside aria-label="Network architecture"><strong>22,275 trainable parameters</strong>Two 3 × 3 convolutions each produce 48 channels, followed by a 1 × 1 projection to RGB. The hidden layers use LeakyReLU with slope 0.2. The receptive field spans 5 × 5 pixels.</aside>
+    <div class="measure">
+      <p>Each non-overlapping 2 × 2 block contributes one RGB pixel to each view, halving both dimensions. The views share the curve of the wave, but no pixel contributes to both.</p>
+      <h3>Learning the curve of the foam</h3>
+      <p>A bend in a line in A often predicts a bend in B. An independent speck in A tells us little about the noise in B. Over many such predictions, a network can learn the line and leave the specks behind.</p>
+      <p>The network estimates the noise in A. Subtracting that estimate gives a restored image, which we compare with B using mean squared error (MSE). We then swap A and B and repeat with the same network.</p>
+      <p>Each stack below shows four of the 48 channels in one hidden layer. In the noise estimate, gray means zero. We double its contrast for display.</p>
+    </div>
+    <figure class="art wide art-predict" id="prediction" data-art="predict" aria-label="The same convolutional network predicts noise in A, then in B. Restored A is compared with B, and restored B with A.">
+      <div class="stage"><picture><source media="(max-width: 680px)" srcset="media/figures/predict-mobile.webp"><img src="media/figures/predict.webp" alt="The same convolutional network predicts noise in A, then in B. Restored A is compared with B, and restored B with A." loading="lazy"></picture><canvas aria-hidden="true"></canvas></div>
+      <button type="button" class="reprise" aria-label="Replay this animation" title="Replay"><svg class="icon"><use href="#repeat"/></svg></button>
+    </figure>
+    <div class="measure">
+      <p>There is a catch. A thin line can fall on just one diagonal. Even without noise, a checkerboard would give one dark view and one light view. In both cases, the training target can be wrong.</p>
+      <h3>Keeping the original resolution</h3>
+      <p>The two small views alone never show the network the image at its original scale. So the authors add a second check. If we average the diagonal first and then denoise, how close is that to denoising first and then averaging?</p>
+    </div>
+    <figure class="art wide art-scale" id="consistency" data-art="scale" aria-label="One path averages then denoises. The other denoises then averages the same diagonal. The two endpoints should agree.">
+      <div class="stage"><picture><source media="(max-width: 680px)" srcset="media/figures/scale-mobile.webp"><img src="media/figures/scale.webp" alt="One path averages then denoises. The other denoises then averages the same diagonal. The two endpoints should agree." loading="lazy"></picture><canvas aria-hidden="true"></canvas></div>
+      <button type="button" class="reprise" aria-label="Replay this animation" title="Replay"><svg class="icon"><use href="#repeat"/></svg></button>
+    </figure>
+    <div class="measure">
+      <p>Each update gives <strong>cross-prediction</strong> and <strong>scale consistency</strong> equal weight. Both checks adjust the same filters. After fitting, one pass over the original noisy image produces the full-size result. The <a href="notes.html#objective">loss equations</a> show exactly which pixels are compared.</p>
     </div>
   </section>
 
-  <section class="chapter" id="results">
-    <header class="chapter-title">
-      <span class="eyebrow">02 <i></i> Reproduction</span>
-      <h2>Back to the Kodak photographs</h2>
-      <p>We fit a new network to each 256 × 256 center crop in Kodak24. We test each photograph at the six noise settings in <a href="https://arxiv.org/pdf/2303.11253#page=8">Table 1</a>. We score the last update, regardless of when the reference score peaks.</p>
-    </header>
-    <figure class="wide paper-table">
-      <div class="table-cap"><b>Table 1</b> Kodak24 averages <span>24 images per row</span></div>
-      <div class="table-scroll regular-bench" role="region" tabindex="0" aria-label="Denoising results table">
-        <table id="bench">
-          <thead><tr><th scope="col" rowspan="2">Noise model</th><th scope="col" rowspan="2">Level</th><th scope="colgroup" colspan="4">PSNR (dB)</th><th scope="col">SSIM</th></tr>
-            <tr><th scope="col">Input</th><th scope="col">Paper</th><th scope="col" class="ours">This study</th><th scope="col">Gap</th><th scope="col" class="ours">This study</th></tr></thead>
-          <tbody id="bench-body">
-<tr class="group-start"><th scope="rowgroup" rowspan="3">Gaussian</th><th scope="row">σ = 10</th><td>28.22</td><td>33.69</td><td class="ours">33.30</td><td>−0.39</td><td class="ours">0.906</td></tr>
-<tr class=""><th scope="row">σ = 25</th><td>20.41</td><td>29.07</td><td class="ours">28.76</td><td>−0.31</td><td class="ours">0.782</td></tr>
-<tr class=""><th scope="row">σ = 50</th><td>14.83</td><td>24.81</td><td class="ours">24.62</td><td>−0.19</td><td class="ours">0.609</td></tr>
-<tr class="group-start"><th scope="rowgroup" rowspan="3">Poisson</th><th scope="row">λ = 50</th><td>20.99</td><td>29.45</td><td class="ours">29.32</td><td>−0.13</td><td class="ours">0.804</td></tr>
-<tr class=""><th scope="row">λ = 25</th><td>18.07</td><td>27.52</td><td class="ours">27.47</td><td>−0.05</td><td class="ours">0.732</td></tr>
-<tr class=""><th scope="row">λ = 10</th><td>14.39</td><td>24.92</td><td class="ours">24.92</td><td>0.00</td><td class="ours">0.608</td></tr>
-</tbody>
-        </table>
-      </div>
-      <table id="mobile-bench" aria-label="Kodak24 mean scores"><thead><tr><th scope="col" rowspan="2">Level</th><th scope="colgroup" colspan="4">PSNR (dB)</th><th scope="col">SSIM</th></tr><tr><th scope="col">Input</th><th scope="col">Paper</th><th scope="col">Here</th><th scope="col">Gap</th><th scope="col">Here</th></tr></thead><tbody id="compact-rows">
-<tr class="noise-head"><th colspan="6" scope="rowgroup">Gaussian</th></tr>
-<tr><th scope="row">σ = 10</th><td>28.22</td><td>33.69</td><td class="ours">33.30</td><td>−0.39</td><td class="ours">0.906</td></tr>
-<tr><th scope="row">σ = 25</th><td>20.41</td><td>29.07</td><td class="ours">28.76</td><td>−0.31</td><td class="ours">0.782</td></tr>
-<tr><th scope="row">σ = 50</th><td>14.83</td><td>24.81</td><td class="ours">24.62</td><td>−0.19</td><td class="ours">0.609</td></tr>
-<tr class="noise-head"><th colspan="6" scope="rowgroup">Poisson</th></tr>
-<tr><th scope="row">λ = 50</th><td>20.99</td><td>29.45</td><td class="ours">29.32</td><td>−0.13</td><td class="ours">0.804</td></tr>
-<tr><th scope="row">λ = 25</th><td>18.07</td><td>27.52</td><td class="ours">27.47</td><td>−0.05</td><td class="ours">0.732</td></tr>
-<tr><th scope="row">λ = 10</th><td>14.39</td><td>24.92</td><td class="ours">24.92</td><td>0.00</td><td class="ours">0.608</td></tr>
-</tbody></table>
-      <figcaption id="bench-note">Gap is our mean PSNR minus the published value, rounded after subtraction. A gap of 0.00 dB indicates agreement at the displayed precision. PSNR measures pixel fidelity. SSIM measures structural similarity. Higher is better for both. <a href="data/scores.csv" download>Run-level CSV <svg class="icon"><use href="#save"/></svg></a></figcaption>
-    </figure>
-    <div class="copy-with-note wide">
-      <div><p id="bench-summary">The mean absolute gap is <strong>0.18 dB</strong> across all six settings. It averages 0.30 dB for Gaussian noise and 0.06 dB for Poisson noise. The largest gap occurs for Gaussian noise at σ = 10 (−0.39 dB). The paper reports aggregate scores. Its exact random draws are unavailable, so we cannot assign the gap to a single cause.</p><details><summary>Noise models and scoring protocol</summary>
-        <p>We decode RGB values to [0, 1]. For Gaussian noise, we add independent samples with standard deviation σ / 255 and clip the input. For Poisson noise, we draw a count with mean λ<i>x</i> at each channel value <i>x</i> and divide by λ. We preserve counts above the display range during fitting.</p>
-        <p>Adam starts at 0.001 and halves its learning rate every 1,000 updates. We stop at 3,000, following the <a href="https://colab.research.google.com/drive/1i82nyizTdszyHkaHBuKPbWnTzao8HF9b">authors’ notebook</a>. We omit test-time ensembling and use no clean target or noise level in the loss.</p>
-        <p>For evaluation we clip the input and reconstruction to [0, 1]. PSNR is −10 log₁₀ of the mean squared error over all RGB values. We compute SSIM per channel with an 11 × 11 Gaussian window (standard deviation 1.5), valid support and population moments, then average. Each photograph has equal weight. We use one noise draw per image and condition.</p>
-      </details>
-      <details id="oracle"><summary>How much does the stopping rule matter?</summary>
-        <p>The <a href="https://arxiv.org/pdf/2303.11253#page=6">paper</a> describes typical convergence after 1,000 to 2,000 updates. The authors’ notebook runs for 3,000. We compare output PSNR at these three fixed budgets on the same training runs.</p>
-        <p>For contrast, the selected column lets the clean reference pick each image’s best score from 24 saved checkpoints. Gain measures how much this choice adds over the final score. We would lack that information in practice, so Table 1 uses the fixed 3,000-step budget.</p>
-        <div class="table-scroll"><table aria-label="Mean PSNR in decibels at fixed and reference-selected updates"><thead><tr><th scope="col">Noise</th><th scope="col">1,000</th><th scope="col">2,000</th><th scope="col">3,000</th><th scope="col">Selected</th><th scope="col">Gain</th></tr></thead><tbody id="oracle-table">
-<tr><th scope="row">σ = 10</th><td>33.23</td><td>33.30</td><td>33.30</td><td>33.56</td><td>+0.255</td></tr>
-<tr><th scope="row">σ = 25</th><td>28.54</td><td>28.69</td><td>28.76</td><td>28.83</td><td>+0.072</td></tr>
-<tr><th scope="row">σ = 50</th><td>24.50</td><td>24.60</td><td>24.62</td><td>24.67</td><td>+0.046</td></tr>
-<tr><th scope="row">λ = 50</th><td>29.13</td><td>29.29</td><td>29.32</td><td>29.42</td><td>+0.099</td></tr>
-<tr><th scope="row">λ = 25</th><td>27.28</td><td>27.44</td><td>27.47</td><td>27.53</td><td>+0.057</td></tr>
-<tr><th scope="row">λ = 10</th><td>24.80</td><td>24.91</td><td>24.92</td><td>24.97</td><td>+0.048</td></tr>
-</tbody></table></div>
-        <p id="budget-note">All scores and gains are in dB. From 2,000 to 3,000 updates, 23 of the 144 runs gained more than 0.10 dB and 13 lost more than 0.10 dB. The other 108 stayed within that band. The six conditions reuse the same 24 photographs.</p>
-        <p id="oracle-note">The largest gap between a selected and a final score occurred on Kodak 18 at σ = 10. Its best recorded score was 30.00 dB at update 300, compared with 27.91 dB at update 3,000. This example is an extreme case.</p>
-      </details>
-      <details id="device-check" hidden><summary>Does the same fit give the same score on another device?</summary>
-        <p>We trained all 168 Kodak24 networks on an Intel GPU. For a separate check, we also ran the full loss on CPU for photographs 01–12 at σ = 25. The same seeds reproduced byte-identical observations and initial parameters in both PyTorch builds. The devices can still accumulate floating-point operations in different orders.</p>
-        <p id="device-note"></p>
-        <p>These twelve extra fits are excluded from the benchmark means. <a href="data/device-check.csv" download>Paired scores and hashes</a> · <a href="data/device-steps.csv" download>CPU checkpoints</a></p>
-      </details></div>
-      <aside aria-label="Reproduction scope"><strong>What we reproduced</strong>The ZS-N2N rows on Kodak24, plus one loss ablation. The paper also covers McMaster18, real camera noise and microscopy. Those tests fall outside this study.</aside>
+  <section id="lab" class="section">
+    <div class="measure">
+      <h2>Watching the noise come off</h2>
+      <p><span class="js-only">A smaller network trains in your browser on a 96 × 96 crop. Slower devices show a recorded fit. Watch the foam in the middle image.</span><noscript>This saved browser run shows the foam in a 96 × 96 crop after 1,000 training steps.</noscript> The right-hand image shows what the network subtracts, with contrast increased to make faint traces of blue visible.</p>
     </div>
-    <div class="text">
-      <h3>Does the full-resolution term help?</h3>
-      <p>We remove scale consistency and repeat the Gaussian experiment at σ = 25. Each pair starts with exactly the same corrupted pixels and initial weights. The only change is which loss reaches the optimizer.</p>
-    </div>
-    <noscript>
-      <figure class="wide fixed-plate"><a href="media/figures/ablation.svg"><img width="1140" height="610" loading="lazy" src="media/figures/ablation.svg" alt="Per-image effects and mean learning curves for the 24 paired trials"></a>
-        <figcaption><b>Fig. 4</b> Gaussian noise at σ = 25. A shows the paired PSNR changes, B shows the mean of the 24 curves at each saved update.</figcaption>
-      </figure>
-    </noscript>
-    <figure class="wide plate paired" id="ablation">
-      <div class="figure-tools">
-        <label class="select-label">Photograph
-          <select id="photo-select"><option value="all">Mean of 24</option></select>
-        </label>
-        <div id="ab-budget" class="tabs" role="group" aria-label="Updates in the paired comparison">
-          <span>Updates</span>
-          <button data-budget="1000" aria-pressed="false">1,000</button>
-          <button data-budget="2000" aria-pressed="false">2,000</button>
-          <button data-budget="3000" aria-pressed="true">3,000</button>
-        </div>
-        <div class="series-key"><span><i class="dot"></i>Full loss</span><span><i class="square"></i>Pair loss only</span></div>
+    <figure class="live wide" id="live-training" aria-label="Local training on a 96 by 96 patch">
+      <div class="live-line" id="local-run">
+        <div><img width="96" height="96" src="media/figures/live-input.png" alt="Noisy wave detail"><canvas id="live-in" width="96" height="96" role="img" aria-label="Input with independent noise"></canvas><span>Noisy input</span></div>
+        <div><img width="96" height="96" src="media/figures/live-output.png" alt="Result after 1,000 steps"><canvas id="live-out" width="96" height="96" role="img" aria-label="Current restoration"></canvas><span id="count">Denoised</span></div>
+        <div><img width="96" height="96" src="media/figures/live-noise.png" alt="Estimated noise on a neutral gray background"><canvas id="live-residual" width="96" height="96" role="img" aria-label="Estimated noise, shown around neutral gray"></canvas><span>Removed</span></div>
       </div>
-      <div class="chart-grid">
-        <div><h4><span>A</span> Effect of adding consistency <strong id="ab-at">at 3,000 updates</strong></h4><div id="ab-dots" class="chart"></div></div>
-        <div><h4><span>B</span> PSNR over training</h4><div id="ab-line" class="chart"></div></div>
-      </div>
-      <p class="readout" id="ab-readout" aria-live="polite"></p>
-      <figcaption><b>Fig. 4</b> In A, blue dots favor the full loss and rust dots favor pair only. Whiskers span ±1 sample SD across 24 differences. Select a dot to inspect that photograph in B. The vertical line marks the selected update on a logarithmic axis. Differences use unrounded scores. <button class="figure-export" type="button" id="export-ab" aria-label="Save SVG of the ablation plots" hidden>Save SVG <svg class="icon"><use href="#save"/></svg></button></figcaption>
+      <div class="live-progress" aria-hidden="true"><i></i></div>
+      <figcaption class="live-description">
+        <span id="fit-status" role="status">A 96 × 96 detail from the wave, with synthetic noise.</span>
+        <span class="actions"><button class="text-action" id="again">Repeat</button><button class="text-action" id="own" aria-describedby="own-note">Try your image</button><input id="upload" type="file" accept="image/png,image/webp,image/jpeg" hidden></span>
+      </figcaption>
+      <span id="own-note" class="sr">The image stays on this device. A center crop is taken and synthetic noise is added.</span>
     </figure>
-    <div class="text"><p id="ab-time"><strong>The ranking changes during training.</strong> The mean difference (full minus pair only) went from −0.15 dB at 1,000 updates to +0.05 dB at 2,000 and +0.26 dB at 3,000. We match the number of updates. Each full-loss update also runs the network at the original resolution, so it costs more.</p><p id="ab-summary">At the final update, consistency raised PSNR on <strong>18 of 24</strong> photographs. The effect ranged from −0.18 dB on Kodak 14 to +0.96 dB on Kodak 10 (sample SD 0.36 dB). The mean gain of 0.26 dB is smaller than the 1.06 dB reported in the <a href="https://arxiv.org/pdf/2303.11253#page=14">paper’s ablation</a>.</p>
-      <details id="ab-data"><summary>All 24 pairs at 3,000 updates and comparison to Appendix A</summary>
-        <p id="ab-ref">The authors report 29.07 dB with both terms and 28.01 dB without consistency, a 1.06 dB gap (Appendix A, Table 5). Our paired gap is +0.26 dB.</p>
-        <div class="table-scroll"><table><thead><tr><th scope="col">Image</th><th scope="col">Input</th><th scope="col">Full loss</th><th scope="col">Pair only</th><th scope="col">Δ (dB)</th></tr></thead><tbody id="pairs-body">
-<tr><th scope="row">01</th><td>20.32</td><td>27.71</td><td>27.44</td><td>+0.28</td></tr>
-<tr><th scope="row">02</th><td>20.56</td><td>29.98</td><td>29.55</td><td>+0.43</td></tr>
-<tr><th scope="row">03</th><td>20.49</td><td>30.43</td><td>29.68</td><td>+0.75</td></tr>
-<tr><th scope="row">04</th><td>20.20</td><td>31.75</td><td>30.86</td><td>+0.89</td></tr>
-<tr><th scope="row">05</th><td>20.62</td><td>26.44</td><td>26.60</td><td>−0.17</td></tr>
-<tr><th scope="row">06</th><td>20.27</td><td>27.29</td><td>27.41</td><td>−0.12</td></tr>
-<tr><th scope="row">07</th><td>20.31</td><td>28.85</td><td>28.84</td><td>+0.01</td></tr>
-<tr><th scope="row">08</th><td>20.49</td><td>27.80</td><td>27.57</td><td>+0.23</td></tr>
-<tr><th scope="row">09</th><td>20.25</td><td>31.11</td><td>30.52</td><td>+0.59</td></tr>
-<tr><th scope="row">10</th><td>20.18</td><td>31.68</td><td>30.72</td><td>+0.96</td></tr>
-<tr><th scope="row">11</th><td>20.44</td><td>27.09</td><td>27.02</td><td>+0.07</td></tr>
-<tr><th scope="row">12</th><td>20.30</td><td>29.83</td><td>29.56</td><td>+0.26</td></tr>
-<tr><th scope="row">13</th><td>20.34</td><td>25.87</td><td>25.84</td><td>+0.03</td></tr>
-<tr><th scope="row">14</th><td>20.41</td><td>27.17</td><td>27.35</td><td>−0.18</td></tr>
-<tr><th scope="row">15</th><td>20.62</td><td>29.28</td><td>28.95</td><td>+0.33</td></tr>
-<tr><th scope="row">16</th><td>20.22</td><td>29.68</td><td>28.78</td><td>+0.90</td></tr>
-<tr><th scope="row">17</th><td>20.20</td><td>29.64</td><td>29.50</td><td>+0.14</td></tr>
-<tr><th scope="row">18</th><td>20.52</td><td>26.08</td><td>25.51</td><td>+0.57</td></tr>
-<tr><th scope="row">19</th><td>20.35</td><td>28.59</td><td>28.61</td><td>−0.02</td></tr>
-<tr><th scope="row">20</th><td>21.50</td><td>28.28</td><td>28.44</td><td>−0.16</td></tr>
-<tr><th scope="row">21</th><td>20.36</td><td>28.36</td><td>27.92</td><td>+0.43</td></tr>
-<tr><th scope="row">22</th><td>20.34</td><td>28.07</td><td>28.05</td><td>+0.02</td></tr>
-<tr><th scope="row">23</th><td>20.38</td><td>30.11</td><td>30.26</td><td>−0.15</td></tr>
-<tr><th scope="row">24</th><td>20.20</td><td>29.09</td><td>28.88</td><td>+0.22</td></tr>
-</tbody></table></div>
-      </details>
+    <div class="measure">
+      <p>This example uses 16 channels and 1,000 updates. <span class="js-only">If you choose your own image, the browser adds noise to a center crop. The file stays on your device.</span> Our formal experiments use the paper’s larger network with 48 channels and 22,275 parameters.</p>
     </div>
   </section>
 
-  <section class="chapter" id="noise">
-    <header class="chapter-title">
-      <span class="eyebrow">03 <i></i> Additional experiment</span>
-      <h2>What if the noise repeats?</h2>
-      <p>The method assumes neighboring pixels carry independent noise. To test that assumption, we keep the noise level fixed and vary how much noise the four pixels in each block share. The image content stays the same.</p>
-    </header>
-    <noscript>
-      <figure class="wide fixed-plate"><a href="media/figures/noise.svg"><img width="822" height="675" loading="lazy" src="media/figures/noise.svg" alt="Output PSNR at five shared-noise levels and after the shift"></a>
-        <figcaption><b>Fig. 5</b> Each thin line gives a three-trial mean for one print. Large markers and whiskers show the mean and one sample standard deviation across prints.</figcaption>
-      </figure>
-    </noscript>
-    <figure class="wide plate probe" id="stress">
-      <div class="figure-tools">
-        <label class="select-label">Detail <select id="detail-select"></select></label>
-        <label class="error-toggle"><input type="checkbox" id="error-view" aria-controls="stress-images error-guide"> Show errors</label>
-        <div class="tabs" id="grid-offset" role="group" aria-label="Noise grid">
-          <button data-phase="0" aria-pressed="true">Aligned</button><button data-phase="1" aria-pressed="false">Shift by 1 pixel</button>
-        </div>
-      </div>
-      <div class="stress-images" id="stress-images">
-        <div><img id="stress-ref" src="media/details/wave.png" alt="Reference patch" width="128" height="128" loading="lazy"><span>Reference</span></div>
-        <div><img id="stress-in" src="media/probe/wave-2-in.webp" alt="With simulated noise" width="128" height="128" loading="lazy"><span><span id="stress-label-in">Input</span> <output id="stress-in-val"></output></span></div>
-        <div><img id="stress-out" src="media/probe/wave-2-out.webp" alt="Network reconstruction" width="128" height="128" loading="lazy"><span><span id="stress-label-out">ZS-N2N</span> <output id="stress-out-val"></output></span></div>
-      </div>
-      <div id="error-guide" hidden>
-        <div class="mae-scale"><div></div><div><span>0</span><span>0.05</span><span>0.10</span><span>0.15</span><span>≥ 0.20</span></div></div>
-        <p>Brighter pixels have larger errors. Each map shows the mean absolute difference from the reference across the three displayed RGB channels on [0, 1]. The number is the mean over the whole patch.</p>
-      </div>
-      <div class="shared-control">
-        <div><label for="strength">Shared variance <span class="math">ρ</span></label><output for="strength" id="rho-display">50%</output></div>
-        <div><input type="range" id="strength" min="0" max="4" value="2" step="1" aria-describedby="phase-note">
-          <div class="ticks" aria-hidden="true"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
-        </div>
-      </div>
-      <div class="probe-analysis">
-        <div class="chart" id="noise-plot"></div>
-        <div class="probe-note">
-          <div id="noise-cells"></div>
-          <div><h3 id="phase-title">Shared within a block</h3><p id="phase-note" aria-live="polite"></p></div>
-        </div>
-      </div>
-      <figcaption><b>Fig. 5</b> Top, one fixed trial of the selected 128 × 128 detail. Below, each thin line averages three runs of one print. The selected print is highlighted in rust. Large markers show the mean across six prints. Whiskers show ±1 sample SD across those six means. The shifted condition uses only 100% shared noise. <button class="figure-export" type="button" id="export-noise" aria-label="Save SVG of the shared-noise plot" hidden>Save SVG <svg class="icon"><use href="#save"/></svg></button></figcaption>
+  <section class="section" id="results">
+    <div class="measure">
+      <h2>Checking against a clean image</h2>
+      <p>We can check against the original scan because we added the noise ourselves. We use peak signal-to-noise ratio (PSNR), measured in decibels. <strong>Higher means less squared error.</strong> For the 1,120 × 624 wave image at the top of the page, the 48-channel model raised PSNR from 21.20 to 28.88 dB after 3,000 updates.</p>
+      <h3>A comparison with the paper</h3>
+      <p>We repeated the paper’s <a href="https://arxiv.org/pdf/2303.11253#page=8">Kodak24 experiment</a> on the central 256 × 256 pixels of each photograph. Each setting has one noise draw and one new network per photograph. We scored all 24 at 3,000 updates.</p>
+    </div>
+    <figure class="benchmark reading-width" id="benchmark">
+      <table>
+        <caption>Mean PSNR across 24 photographs, in dB</caption>
+        <thead><tr><th scope="col">Noise</th><th scope="col">Input</th><th scope="col">Ours</th><th scope="col">Paper</th><th scope="col">Ours − paper</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Gaussian <span>σ = 10</span></th><td>28.22</td><td>33.30</td><td>33.69</td><td>−0.39</td></tr>
+          <tr class="key-row"><th scope="row">Gaussian <span>σ = 25</span></th><td>20.41</td><td>28.76</td><td>29.07</td><td>−0.31</td></tr>
+          <tr><th scope="row">Gaussian <span>σ = 50</span></th><td>14.83</td><td>24.62</td><td>24.81</td><td>−0.19</td></tr>
+        </tbody>
+        <tbody>
+          <tr><th scope="row">Poisson <span>λ = 50</span></th><td>20.99</td><td>29.32</td><td>29.45</td><td>−0.13</td></tr>
+          <tr><th scope="row">Poisson <span>λ = 25</span></th><td>18.07</td><td>27.47</td><td>27.52</td><td>−0.05</td></tr>
+          <tr><th scope="row">Poisson <span>λ = 10</span></th><td>14.39</td><td>24.92</td><td>24.92</td><td>0.00</td></tr>
+        </tbody>
+      </table>
     </figure>
-    <div class="copy-with-note wide">
-      <div>
-        <h3>What the offset changes</h3>
-        <p id="stress-summary">Across the six details, mean output PSNR went from <strong>28.70 dB</strong> with independent noise to <strong>20.60 dB</strong> with fully shared, aligned noise. The difference was 8.10 dB. Before clipping, mean input PSNR ranged from 20.167 to 20.170 dB across conditions.</p>
-        <p>We then shift the same noise field one pixel right and down with wraparound. A sampling block now straddles four different noise blocks. Its two diagonal means draw from disjoint offsets, but neighboring blocks can still share noise.</p>
-        <p id="offset-summary">With the shifted grid the mean reached <strong>23.79 dB</strong> (+3.19 dB relative to the aligned grid). Averaged over three trials per print, the change ranged from +1.42 dB for <i>Onden</i> to +4.82 dB for <i>Tago Bay</i>. A near-zero correlation at one location does not imply independence of the two entire views.</p>
-        <p>Compare the <a href="#neighbors">noise shared by nearby pixels</a> with the <a href="#sensitivity">measured response of the fitted networks</a>.</p>
+    <div class="measure">
+      <p>In the highlighted row, our result rose from <strong>20.41 to 28.76 dB</strong>, finishing 0.31 dB below the paper. Across all six settings, the mean absolute difference from the published scores was 0.18 dB.</p>
+      <h3>What the full-size path contributes</h3>
+      <p>We trained each photograph again at σ = 25, removing only the consistency term and keeping the noisy inputs and initial weights fixed. At 3,000 updates this term helped <strong>18 of 24</strong> photographs. Earlier in training it often hurt.</p>
+    </div>
+    <figure class="reading-width data-figure" id="ablation">
+      <figcaption>Change in PSNR from adding scale consistency</figcaption>
+      <div id="pair-plot" class="plot"><picture><source media="(max-width: 650px)" srcset="media/figures/ablation-mobile.svg"><img src="media/figures/ablation.svg" alt="24 matched photographs. At 3,000 updates, consistency improves 18 and hurts 6."></picture></div>
+      <div class="steps" id="steps" role="group" aria-label="Number of updates">
+        <button data-step="1000" aria-pressed="false">1,000 steps</button><button data-step="2000" aria-pressed="false">2,000 steps</button><button data-step="3000" aria-pressed="true">3,000 steps</button>
       </div>
-      <aside aria-label="Scope of the noise study"><strong>A controlled stress test</strong>The six details span the wave’s foam, a snow line, wooden spokes, scattered papers, open sky and a fisherman. We simulate one kind of spatial dependence. A camera sensor can have very different statistics.</aside>
-    </div>
-    <div class="text">
-      <details id="proof"><summary>Derivation and an exact failure case</summary>
-        <p>For each channel of a block, add independent standard normal draws <i>zᵢ</i> and one common standard normal draw <i>u</i>, independent of the others. With <i>s</i> = 25/255, set</p>
-        <p class="formula">εᵢ = s (√(1 − ρ) zᵢ + √ρ u).</p>
-        <p>Every pixel has variance <i>s</i>². Each diagonal mean has noise variance <i>s</i>²(1 + ρ)/2. The covariance of the two means is <i>s</i>²ρ. The common term cancels in their difference.</p>
-        <p class="formula">Corr(ε<sub>A</sub>, ε<sub>B</sub>) = 2ρ / (1 + ρ)<br>Var(ε<sub>A</sub> − ε<sub>B</sub>) = s²(1 − ρ)</p>
-        <p>Take a perfectly planar patch and set ρ = 1. Both diagonal averages now agree on both signal and noise. The identity map <i>g(z) = z</i> makes the cross-prediction loss zero. It also commutes with downsampling, so the consistency loss is zero. The training objective has a global minimum that removes no noise at all.</p>
-        <p>This is an exact construction before clipping. For the stress test, we fit on unbounded inputs and clip only for display and scores. Real print details are rarely planar, so the measured losses need not reach zero.</p>
-      </details>
-      <details id="neighbors"><summary>Where does the correlation go after a shift?</summary>
-        <p>Fix one position in view A. Compare its noise with the noise at nine positions in view B. The center square compares matching positions. Each neighboring square moves one step in the downsampled image.</p>
-        <div class="tabs" role="group" aria-label="Correlation values" id="lag-mode">
-          <button data-lag="measured" aria-pressed="true">Measured</button>
-          <button data-lag="theory" aria-pressed="false">Theory</button>
-        </div>
-        <div class="lag-pair">
-          <div><h4>Aligned</h4><div class="lag-grid" id="lag-aligned" role="img" aria-label="aligned correlations. northwest −0.001, north 0.001, northeast −0.001, west 0.000, center 1.000, east 0.000, southwest −0.001, south 0.001, southeast −0.001"><span class="" title="northwest, −0.001">−0.001</span><span class="" title="north, 0.001">0.001</span><span class="" title="northeast, −0.001">−0.001</span><span class="" title="west, 0.000">0.000</span><span class="same" title="center, 1.000">1.000</span><span class="" title="east, 0.000">0.000</span><span class="" title="southwest, −0.001">−0.001</span><span class="" title="south, 0.001">0.001</span><span class="" title="southeast, −0.001">−0.001</span></div></div>
-          <div><h4>Shifted</h4><div class="lag-grid" id="lag-shifted" role="img" aria-label="shifted correlations. northwest 0.002, north 0.500, northeast −0.001, west 0.497, center 0.001, east 0.497, southwest −0.001, south 0.500, southeast 0.002"><span class="" title="northwest, 0.002">0.002</span><span class="half" title="north, 0.500">0.500</span><span class="" title="northeast, −0.001">−0.001</span><span class="half" title="west, 0.497">0.497</span><span class="" title="center, 0.001">0.001</span><span class="half" title="east, 0.497">0.497</span><span class="" title="southwest, −0.001">−0.001</span><span class="half" title="south, 0.500">0.500</span><span class="" title="southeast, 0.002">0.002</span></div></div>
-        </div>
-        <p id="lag-note" aria-live="polite">Mean Pearson correlation over the same 18 paired trials at ρ = 1, before clipping. We wrap at the image edges. Outlines mark the same location in both views.</p>
-        <p>After the shift, the two diagonal means at the center have no noise draws in common. Each of the four adjacent means shares one of the two draws. The covariance is therefore <i>s</i>²/4 and the correlation is ½.</p>
-        <p><strong>A prediction using noise alone.</strong> Let <i>T</i> be the noise in A at the center and <i>S</i> the sum of the north, south, east and west noise values in B. Each of the two draws in <i>T</i> appears twice in that sum. Four other draws appear once each. Thus Cov(<i>T</i>, <i>S</i>) = <i>s</i>² and Var(<i>S</i>) = 3<i>s</i>². The least-squares prediction from that sum is <i>S</i>/3.</p>
-        <p id="cross-result">In the shifted case, this rule reduces the expected squared error from <i>s</i>²/2 to <i>s</i>²/6, a reduction of two thirds relative to predicting zero. We measure <strong>66.5%</strong> on average across the 18 shifted fields.</p>
-        <p>This calculation uses the known synthetic noise, which the network never sees separately. A convolution can access the neighboring values. The calculation does not tell us which rule the trained network learned. <a href="data/dependence.csv" download>All 18 pairs of noise fields</a> · <a href="https://github.com/101yang101/zero-shot-noise2noise/blob/main/experiments/dependence.py">Calculation</a></p>
-      </details>
-      <details id="sensitivity"><summary>Which inputs influence a restored pixel?</summary>
-        <p>Freeze the network after fitting. If we now brighten one input pixel by a tiny amount, how much does a chosen output change? Each cell gives the mean slope for that input position. An identity map would have a 1 at the center and zeros everywhere else.</p>
-        <div class="tabs" role="group" aria-label="Evaluate the fitted model on" id="slope-mode">
-          <button data-scale="views" aria-pressed="true">Training views</button>
-          <button data-scale="full" aria-pressed="false">Full image</button>
-        </div>
-        <noscript><a href="media/figures/sensitivity.svg" class="fixed-plate"><img src="media/figures/sensitivity.svg" width="1070" height="825" alt="Signed slopes at 25 spatial offsets in the training views, six conditions" loading="lazy"></a></noscript>
-        <div class="slope-panels">
-          <div>
-            <h4>Choose a noise setting</h4>
-            <table aria-label="Mean signed derivatives by noise condition">
-              <thead><tr><th scope="col">Shared</th><th scope="col">Center</th><th scope="col">Neighbors</th></tr></thead>
-              <tbody id="slope-rows"></tbody>
-            </table>
-          </div>
-          <div>
-            <h4 id="slope-setting">Shifted grid</h4>
-            <div class="slope-map" id="slope-map" role="img" aria-label="Mean local slopes at 25 spatial offsets"></div>
-          </div>
-        </div>
-        <p id="slope-caption" aria-live="polite"></p>
-        <p class="slope-key">The outline marks the center. <span class="dynamic">The last column gives the mean over the four cells directly above, below, left and right. </span>Blue indicates positive slopes and rust negative slopes. Color saturates at ±0.25. Values are rounded to three decimals.</p>
-        <p id="slope-result">With fully shared noise the center slope fell from <strong>0.968</strong> to <strong>0.176</strong> after the shift. Each of the four nearest neighbors then had a larger mean slope than the center. The four diagonal neighbors had negative slopes.</p>
-        <p>We differentiate <i>g(z) = z − f(z)</i> before clipping. Each map averages same-channel derivatives over RGB, all interior pixels and six prints, using the first trial of each setting. The two training views have equal weight. One step in the map is one pixel at the selected scale.</p>
-        <p>These are local responses at the fitted observation. Opposite signs can cancel in the mean. Refitting after a perturbation could give a different result. <a href="data/sensitivity.csv" download>Slopes for 36 models</a> · <a href="https://github.com/101yang101/zero-shot-noise2noise/blob/main/experiments/sensitivity.py">Gradient checks</a> <button class="figure-export" type="button" id="export-slopes" aria-label="Save SVG of all six sensitivity maps for the selected scale" hidden>Save SVG <svg class="icon"><use href="#save"/></svg></button></p>
-      </details>
-      <details id="all-conditions"><summary>All six conditions and trial design</summary>
-        <p>We use the same 48-channel network as in the benchmark, with 1,500 full-patch updates. Each detail has three paired noise and initialization seeds. All five aligned conditions reuse the underlying random draws. The shifted control moves the entire common noise field. We fit all 108 networks from scratch.</p>
-        <div class="table-scroll"><table aria-label="Shared variance study, averaged over 18 runs per row"><thead><tr><th scope="col">Setting</th><th scope="col">Correlation</th><th scope="col">Input (dB)</th><th scope="col">Output (dB)</th><th scope="col">SSIM</th></tr></thead><tbody id="stress-data">
-<tr><th scope="row">0%</th><td>−0.002</td><td>20.68</td><td>28.70</td><td>0.797</td></tr>
-<tr><th scope="row">25%</th><td>0.399</td><td>20.68</td><td>25.44</td><td>0.645</td></tr>
-<tr><th scope="row">50%</th><td>0.666</td><td>20.68</td><td>23.02</td><td>0.548</td></tr>
-<tr><th scope="row">75%</th><td>0.857</td><td>20.67</td><td>21.54</td><td>0.500</td></tr>
-<tr><th scope="row">100%</th><td>1.000</td><td>20.67</td><td>20.60</td><td>0.480</td></tr>
-<tr><th scope="row">100%, shifted</th><td>0.001</td><td>20.67</td><td>23.79</td><td>0.581</td></tr>
-</tbody></table></div>
-        <p>Correlation is the observed Pearson correlation of the two downsampled noise fields, averaged across trials. Each score averages the same 18 runs. Repeated draws on a single print are not separate scenes.</p>
-      </details>
-    </div>
-    <div class="text replay-intro">
-      <h3>Does a lower loss mean a better image?</h3>
-      <p>Three networks learn the same wave detail under different noise conditions. Each network starts from identical weights. The training loss measures agreement between views and paths. PSNR asks a different question. How close is the output to the reference?</p>
-    </div>
-    <noscript>
-      <figure class="wide fixed-plate">
-        <div class="fixed-frames">
-          <div><img src="media/probe/wave-0-out.webp" width="128" height="128" loading="lazy" alt="Wave output with independent noise">Independent</div>
-          <div><img src="media/probe/wave-4-out.webp" width="128" height="128" loading="lazy" alt="Wave output with shared noise">Aligned</div>
-          <div><img src="media/probe/wave-5-out.webp" width="128" height="128" loading="lazy" alt="Wave output with shifted noise">Shifted</div>
-        </div>
-        <figcaption><b>Fig. 6</b> The Great Wave, trial 1, after 1,500 updates. The same noise realization is used in the middle and right panels.</figcaption>
-      </figure>
-    </noscript>
-    <figure class="wide plate replay" id="replay">
-      <div class="replay-tools">
-        <button class="minor" id="replay-start" aria-pressed="false"><svg class="icon"><use href="#play"/></svg><span>Replay</span></button>
-        <input type="range" id="replay-step" min="0" max="17" step="1" value="17" aria-label="Saved training checkpoint">
-        <label for="replay-step">Update <span id="replay-time">1,500</span></label>
-      </div>
-      <div class="replay-grid" id="frames"></div>
-      <p id="frame-warning" role="status" hidden></p>
-      <figcaption><b>Fig. 6</b> The Great Wave, trial 1. Each position shows a saved update. The line tracks output PSNR over the 18 checkpoints, with the input score dashed. All plots share an 18–28 dB scale. Loss is the sum of the two mean squared errors.</figcaption>
+      <p id="ab-summary">Mean gain at 3,000 updates is 0.26 dB.</p>
     </figure>
-    <div class="text">
-      <p id="replay-message">At update 1,500 the aligned model has <strong>68% less training loss</strong> than the independent model, yet its output scores <strong>6.07 dB lower</strong>. A shared noise pattern makes the prediction target easier to match. Comparing the two final losses would reward a model for keeping that pattern.</p>
+    <div class="measure">
+      <p>The mean effect went from −0.15 to +0.05 to +0.26 dB. The final gain is smaller than the <a href="https://arxiv.org/pdf/2303.11253#page=14">authors’ 1.06 dB</a>. The full model also does more work per update. Our <a href="notes.html#ab-data">paired measurements</a> let you check each photograph.</p>
     </div>
   </section>
 
-  <section class="chapter" id="lab">
-    <header class="chapter-title">
-      <span class="eyebrow">04 <i></i> Live experiment</span>
-      <h2>Fit a denoiser in your browser</h2>
-      <noscript><p>Local training requires JavaScript and WebAssembly. You can also inspect the <a href="https://github.com/101yang101/zero-shot-noise2noise/blob/main/experiments/wave.ipynb">executed notebook</a> or download the <a href="media/study.mp4">experiment film</a>.</p></noscript>
-      <p class="dynamic">Start with a small patch and add noise. Watch a network learn from that single observation. Then switch from independent noise to shared blocks and repeat with the same initial weights.</p>
-    </header>
-    <div class="wide plate lab" id="lab-panel">
-      <div class="lab-controls">
-        <div class="lab-input">
-          <label for="lab-image">Source</label>
-          <select id="lab-image"></select>
-          <button type="button" class="file-link">Use a local image</button>
-          <input id="upload" aria-label="Local image file" hidden type="file" accept="image/jpeg,image/png,image/webp" tabindex="-1">
-        </div>
-        <div><label for="lab-noise">Noise pattern</label><select id="lab-noise">
-          <option value="iid">Independent</option><option value="block">Shared blocks</option><option value="shift">Shifted blocks</option>
-        </select></div>
-        <div><label for="lab-sigma">Noise level <span class="math">σ</span> <span id="sigma-val">25</span></label>
-          <input type="range" id="lab-sigma" min="10" max="50" step="5" value="25"></div>
-        <div><label for="lab-model">Training loss</label>
-          <select id="lab-model"><option value="full">Both terms</option><option value="pair">Pair only</option></select></div>
-      </div>
-      <div class="try-view">
-        <div class="try-shot"><canvas width="96" height="96" id="live-in" role="img" aria-label="Noisy patch"></canvas><span>Input <output id="lab-in-psnr"></output></span></div>
-        <div class="try-shot"><canvas width="96" height="96" id="live-out" role="img" aria-label="Current reconstruction"></canvas><span id="lab-output-name">Output <output id="lab-out-psnr"></output></span></div>
-        <div class="try-curve"><div id="lab-graph" class="chart"></div><span>Updates <output id="count">0 / 1,000</output></span></div>
-      </div>
-      <div class="lab-actions">
-        <button class="primary" id="fit-now">Train network</button><button class="minor" id="restart">Reset</button>
-        <span role="status" id="fit-status">Ready. Only the noisy patch enters the loss.</span>
-        <div class="lab-save">
-          <button class="minor" id="download-result" disabled aria-label="Save reconstructed patch as PNG"><svg class="icon"><use href="#save"/></svg>PNG</button>
-          <button class="minor" id="download-live" disabled aria-label="Download training measurements as CSV"><svg class="icon"><use href="#save"/></svg>CSV</button>
-        </div>
-      </div>
-      <div id="fit-records" hidden>
-        <div class="records-head"><h3 id="records-label">Completed fits</h3><div>
-          <button class="minor" type="button" id="save-fits">Export table</button>
-          <button class="minor" type="button" id="clear-fits">Clear</button>
-        </div></div>
-        <table class="fit-table" aria-label="Last completed browser fits on this patch, PSNR in decibels">
-          <thead><tr><th scope="col" colspan="2">Noise and loss</th><th scope="col">Input</th><th scope="col">Output</th><th scope="col">Gain</th></tr></thead>
-          <tbody id="fit-body"></tbody>
-        </table>
-        <div class="fit-note">
-          <label hidden>Overlay curve <select id="baseline"></select></label>
-          <p id="records-note" aria-live="polite"></p>
-        </div>
-      </div>
-      <p class="training-info">A 16-channel model trains on a 96 × 96 RGB patch for 1,000 Adam updates. This smaller demonstration runs locally in WebAssembly. Files stay on your device. <a href="https://github.com/101yang101/zero-shot-noise2noise/tree/main/experiments/browser">Inspect the implementation</a>.</p>
+  <section class="section" id="noise">
+    <div class="measure">
+      <h2>When the specks line up</h2>
+      <p>Both views should show the same wave. The specks should be hard to predict from one view to the other. <strong>What if a speck appears in both?</strong></p>
+      <p>We tested this on details from all six prints. We kept the noise strength fixed and gave each 2 × 2 block a shared random value. Then we moved that same noise field one pixel right and one down. The picture and the black sampling window stayed still.</p>
     </div>
-    <div class="text">
-      <details><summary>How to read the live experiment</summary>
-        <p>For a local image, the browser takes a square center crop and scales it to 96 × 96. This becomes the reference for the simulation, including any noise already present in your file. The display shows PSNR relative to that reference. Higher scores mean lower overall squared error.</p>
-        <p>After the first fit, change the noise pattern or the loss to compare curves on the same patch. The table reports PSNR in dB. We subtract before rounding, so a gain can differ by 0.01 dB from the difference between the displayed scores. The table keeps the latest completed run per condition until you change the source or σ, clear the table or reload. “Export table” saves these final scores. Reset clears only the active fit.</p>
-        <p>The CSV next to the training controls records PSNR and both losses at the displayed updates, including the initial random prediction at step 0. The demo uses a fixed random stream, 2,819 parameters, a learning rate of 0.002 and raw noisy inputs. Inputs and outputs are clipped only for display and scoring. The formal results above use PyTorch and a wider model. A single interactive example cannot establish a ranking.</p>
-      </details>
+    <figure class="art wide art-offset" id="shift" data-art="offset" aria-label="Schematic. The sampling square covers four independent values, then one shared value, then four separate blocks as the noise moves by one pixel in both directions.">
+      <div class="stage"><picture><source media="(max-width: 680px)" srcset="media/figures/offset-mobile.webp"><img src="media/figures/offset.webp" alt="Schematic. The sampling square covers four independent values, then one shared value, then four separate blocks as the noise moves by one pixel in both directions." loading="lazy"></picture><canvas aria-hidden="true"></canvas></div>
+      <button type="button" class="reprise" aria-label="Replay this animation" title="Replay"><svg class="icon"><use href="#repeat"/></svg></button>
+    </figure>
+    <div class="measure">
+      <p>Each color represents a noise value. In the shared example, both diagonals receive the same noise. On a flat patch, simply copying that noise can give <a href="notes.html#proof">zero loss on both checks</a>.</p>
+      <h3>Three networks, one wave detail</h3>
+      <p>These are the first trial’s actual outputs at 18 saved checkpoints. Each fit used a 128 × 128 crop and 1,500 updates. Training loss measures agreement between the two views and across scales. PSNR measures how close the result is to the clean scan.</p>
+    </div>
+    <figure class="art wide art-replay" id="replay" data-art="replay" aria-label="One wave trial at 1,500 updates. Independent, shared and shifted noise respectively give 27.07, 21.00 and 23.68 dB.">
+      <div class="stage"><picture><source media="(max-width: 680px)" srcset="media/figures/replay-mobile.webp"><img src="media/figures/replay.webp" alt="One wave trial at 1,500 updates. Independent, shared and shifted noise respectively give 27.07, 21.00 and 23.68 dB." loading="lazy"></picture><canvas aria-hidden="true"></canvas></div>
+      <input class="scrub" id="replay-step" type="range" min="0" max="17" value="17" aria-label="Training checkpoint">
+      <button type="button" class="reprise" aria-label="Replay this animation" title="Replay"><svg class="icon"><use href="#repeat"/></svg></button>
+    </figure>
+    <div class="measure">
+      <p>At the last update the middle network had <strong>68% lower training loss</strong> than the first, yet its output scored 6.07 dB worse. The repeated specks were easy to predict. The network kept them.</p>
+      <h3>Does that pattern hold across prints?</h3>
+      <p>We changed the fraction of noise variance shared by a block from zero to 100%. Each point below averages three trials per print and then the six prints. Only the last comparison moves the noise grid.</p>
+    </div>
+    <figure class="reading-width data-figure" id="stress">
+      <figcaption>Average output quality across the six prints</figcaption>
+      <div id="noise-plot" class="plot"><picture><source media="(max-width: 650px)" srcset="media/figures/noise-mobile.svg"><img src="media/figures/noise.svg" alt="PSNR falls from 28.70 to 20.60 dB. Shifting the fully shared noise increases PSNR to 23.79 dB."></picture></div>
+      <p>The vertical bars show one sample standard deviation across the six print means.</p>
+    </figure>
+    <div class="measure">
+      <p>Average PSNR fell from <strong>28.70 to 20.60 dB</strong> as the views came to share all their noise. At full sharing, the denoiser finished just below its input, 20.67 dB. Moving the same noise lifted the output by <strong>3.19 dB</strong> to 23.79 dB.</p>
+      <h3 id="neighbors">Why the shift only partly helps</h3>
+      <p>Before the shift, a noise value in A reappears at the same position in B. After the shift it turns up next door. Each of B’s four nearest neighbors now shares one of the two noise values in the center of A. The network can still see them.</p>
+    </div>
+    <figure class="correlations wide" id="locations" aria-label="Sampling diagrams and measured correlations between one pixel in A and nine locations in B.">
+      <div class="maps">
+        <div><h4>Shared, unshifted</h4><div class="cor-row" id="lag-aligned"><!-- start aligned --><svg viewBox="0 0 240 240" font-size="26" role="img" aria-label="All four samples in the center block share one noise value."><rect width="240" height="240" fill="#e9eeeb"></rect><g><rect x="80" y="80" width="80" height="80" fill="#f3d596"></rect></g><line x1="40" y1="0" x2="40" y2="240" stroke="white" stroke-width="1.7"></line><line x1="0" y1="40" x2="240" y2="40" stroke="white" stroke-width="1.7"></line><line x1="80" y1="0" x2="80" y2="240" stroke="#788b92" stroke-width="2.2"></line><line x1="0" y1="80" x2="240" y2="80" stroke="#788b92" stroke-width="2.2"></line><line x1="120" y1="0" x2="120" y2="240" stroke="white" stroke-width="1.7"></line><line x1="0" y1="120" x2="240" y2="120" stroke="white" stroke-width="1.7"></line><line x1="160" y1="0" x2="160" y2="240" stroke="#788b92" stroke-width="2.2"></line><line x1="0" y1="160" x2="240" y2="160" stroke="#788b92" stroke-width="2.2"></line><line x1="200" y1="0" x2="200" y2="240" stroke="white" stroke-width="1.7"></line><line x1="0" y1="200" x2="240" y2="200" stroke="white" stroke-width="1.7"></line><circle cx="20" cy="20" r="3.5" fill="#8e9fa4"></circle><circle cx="100" cy="20" r="3.5" fill="#8e9fa4"></circle><circle cx="180" cy="20" r="3.5" fill="#8e9fa4"></circle><circle cx="60" cy="60" r="3.5" fill="#8e9fa4"></circle><circle cx="140" cy="60" r="3.5" fill="#8e9fa4"></circle><circle cx="220" cy="60" r="3.5" fill="#8e9fa4"></circle><circle cx="20" cy="100" r="3.5" fill="#8e9fa4"></circle><circle cx="180" cy="100" r="3.5" fill="#8e9fa4"></circle><circle cx="60" cy="140" r="3.5" fill="#8e9fa4"></circle><circle cx="220" cy="140" r="3.5" fill="#8e9fa4"></circle><circle cx="20" cy="180" r="3.5" fill="#8e9fa4"></circle><circle cx="100" cy="180" r="3.5" fill="#8e9fa4"></circle><circle cx="180" cy="180" r="3.5" fill="#8e9fa4"></circle><circle cx="60" cy="220" r="3.5" fill="#8e9fa4"></circle><circle cx="140" cy="220" r="3.5" fill="#8e9fa4"></circle><circle cx="220" cy="220" r="3.5" fill="#8e9fa4"></circle><g><rect x="81" y="81" width="78" height="78" fill="none" stroke="#b58530" stroke-width="2.2"></rect></g><g><text x="100" y="109" text-anchor="middle" fill="#8e2e14" font-weight="670" font-size="28">B</text></g><g><text x="140" y="109" text-anchor="middle" fill="#083f64" font-weight="670" font-size="28">A</text></g><g><text x="100" y="149" text-anchor="middle" fill="#083f64" font-weight="670" font-size="28">A</text></g><g><text x="140" y="149" text-anchor="middle" fill="#8e2e14" font-weight="670" font-size="28">B</text></g></svg><svg class="cor-flow" viewBox="0 0 36 26" aria-hidden="true"><path d="M1 13h32m-9-9 9 9-9 9" fill="none" stroke="currentColor" stroke-width="1.8"></path></svg><div class="lag-map"><span class=""><b>−0.001</b></span><span class=""><b>0.001</b></span><span class=""><b>−0.001</b></span><span class=""><b>0.000</b></span><span class="deep"><i></i><b>1.000</b></span><span class=""><b>0.000</b></span><span class=""><b>−0.001</b></span><span class=""><b>0.001</b></span><span class=""><b>−0.001</b></span></div><!-- end aligned --></div></div>
+        <div><h4>Shared, shifted</h4><div class="cor-row" id="lag-shifted"><!-- start shifted --><svg viewBox="0 0 240 240" font-size="26" role="img" aria-label="The two noise blocks sampled at A reach four B neighbors."><rect width="240" height="240" fill="#e9eeeb"></rect><g><rect x="120" y="40" width="80" height="80" fill="#f3d596"></rect></g><g><rect x="40" y="120" width="80" height="80" fill="#b0d9d3"></rect></g><line x1="40" y1="0" x2="40" y2="240" stroke="white" stroke-width="1.7"></line><line x1="0" y1="40" x2="240" y2="40" stroke="white" stroke-width="1.7"></line><line x1="80" y1="0" x2="80" y2="240" stroke="#788b92" stroke-width="2.2"></line><line x1="0" y1="80" x2="240" y2="80" stroke="#788b92" stroke-width="2.2"></line><line x1="120" y1="0" x2="120" y2="240" stroke="white" stroke-width="1.7"></line><line x1="0" y1="120" x2="240" y2="120" stroke="white" stroke-width="1.7"></line><line x1="160" y1="0" x2="160" y2="240" stroke="#788b92" stroke-width="2.2"></line><line x1="0" y1="160" x2="240" y2="160" stroke="#788b92" stroke-width="2.2"></line><line x1="200" y1="0" x2="200" y2="240" stroke="white" stroke-width="1.7"></line><line x1="0" y1="200" x2="240" y2="200" stroke="white" stroke-width="1.7"></line><circle cx="20" cy="20" r="3.5" fill="#8e9fa4"></circle><circle cx="100" cy="20" r="3.5" fill="#8e9fa4"></circle><circle cx="180" cy="20" r="3.5" fill="#8e9fa4"></circle><circle cx="60" cy="60" r="3.5" fill="#8e9fa4"></circle><circle cx="220" cy="60" r="3.5" fill="#8e9fa4"></circle><circle cx="20" cy="100" r="3.5" fill="#8e9fa4"></circle><circle cx="100" cy="100" r="3.5" fill="#8e9fa4"></circle><circle cx="140" cy="140" r="3.5" fill="#8e9fa4"></circle><circle cx="220" cy="140" r="3.5" fill="#8e9fa4"></circle><circle cx="20" cy="180" r="3.5" fill="#8e9fa4"></circle><circle cx="180" cy="180" r="3.5" fill="#8e9fa4"></circle><circle cx="60" cy="220" r="3.5" fill="#8e9fa4"></circle><circle cx="140" cy="220" r="3.5" fill="#8e9fa4"></circle><circle cx="220" cy="220" r="3.5" fill="#8e9fa4"></circle><g><rect x="121" y="41" width="78" height="78" fill="none" stroke="#b58530" stroke-width="2.2"></rect></g><g><rect x="41" y="121" width="78" height="78" fill="none" stroke="#287c70" stroke-width="2.2"></rect></g><g><text x="140" y="69" text-anchor="middle" fill="#8e2e14" font-weight="670" font-size="28">B</text></g><g><text x="140" y="109" text-anchor="middle" fill="#083f64" font-weight="670" font-size="28">A</text></g><g><text x="180" y="109" text-anchor="middle" fill="#8e2e14" font-weight="670" font-size="28">B</text></g><g><text x="60" y="149" text-anchor="middle" fill="#8e2e14" font-weight="670" font-size="28">B</text></g><g><text x="100" y="149" text-anchor="middle" fill="#083f64" font-weight="670" font-size="28">A</text></g><g><text x="100" y="189" text-anchor="middle" fill="#8e2e14" font-weight="670" font-size="28">B</text></g></svg><svg class="cor-flow" viewBox="0 0 36 26" aria-hidden="true"><path d="M1 13h32m-9-9 9 9-9 9" fill="none" stroke="currentColor" stroke-width="1.8"></path></svg><div class="lag-map"><span class=""><b>0.002</b></span><span class="mid"><i></i><b>0.500</b></span><span class=""><b>−0.001</b></span><span class="mid"><i></i><b>0.497</b></span><span class=""><b>0.001</b></span><span class="mid"><i></i><b>0.497</b></span><span class=""><b>−0.001</b></span><span class="mid"><i></i><b>0.500</b></span><span class=""><b>0.002</b></span></div><!-- end shifted --></div></div>
+      </div>
+      <figcaption>Each shaded square carries a single noise value. The two <b class="a">A</b> samples form the center pixel of view A. The marked <b class="b">B</b> samples inherit its noise. The numbers give the measured correlations.</figcaption>
+      <button type="button" class="reprise" aria-label="Replay the correlation diagram" title="Replay"><svg class="icon"><use href="#repeat"/></svg></button>
+    </figure>
+    <div class="measure">
+      <p>Across 18 trials, the center correlation fell from 1 to 0.001, while the four neighbors averaged 0.499 after the shift. We also <a href="notes.html#sensitivity">measured the fitted networks’ responses</a> to small changes at those positions.</p>
+      <p class="ending">The network kept the curve of the foam. When the same specks appeared in both views, it kept many of those too.</p>
     </div>
   </section>
 
-  <section class="chapter closing" id="citation">
-    <header class="chapter-title">
-      <span class="eyebrow">05 <i></i> Materials</span>
-      <h2>Reproduce the study</h2>
-      <p>Each run has a noise seed, an initialization seed and a checksum of the reference crop. The training records include the loss terms and PSNR at saved updates, including steps where the score fell.</p>
-    </header>
-    <div class="text">
-      <div class="files">
-        <a href="https://github.com/101yang101/zero-shot-noise2noise/tree/main/experiments"><svg class="icon"><use href="#code"/></svg>Experiment code <small>PyTorch</small></a>
-        <a href="data/scores.csv" download><svg class="icon"><use href="#save"/></svg>All scores <small>CSV</small></a>
-        <a href="data/trajectories.csv" download><svg class="icon"><use href="#save"/></svg>Training curves <small>CSV</small></a>
-      </div>
-      <details>
-        <summary>Check the figures without retraining</summary>
-        <p>Follow <a href="https://github.com/101yang101/zero-shot-noise2noise/blob/main/experiments/wave.ipynb">the wave notebook</a> to verify the planar counterexample, compare three saved networks and plot their error maps. A switch lets you refit all three from scratch. <a href="https://colab.research.google.com/github/101yang101/zero-shot-noise2noise/blob/main/experiments/wave.ipynb">Open in Colab</a>.</p>
-        <p>The <a href="https://github.com/101yang101/zero-shot-noise2noise/tree/main/experiments/weights">42 saved models</a> correspond to the six gallery images and the 36 examples in Figure 5. With the repository downloaded, run <code>python experiments/replay.py --match wave</code> to reconstruct the seven wave results and compare them with the lossless files. <a href="https://github.com/101yang101/zero-shot-noise2noise/tree/main/experiments">Setup and checks</a>.</p>
-        <p>To verify the summaries from the CSV files with Python alone, run <code>python experiments/audit.py</code>. It also checks that the paired experiments use matching seeds.</p>
-      </details>
-      <details>
-        <summary>Print sources and image preparation</summary>
-        <p>All six details come from Katsushika Hokusai’s <i>Thirty-six Views of Mount Fuji</i>, ca. 1830–32. The Metropolitan Museum of Art released these scans through its <a href="https://www.metmuseum.org/hubs/open-access">Open Access program</a> (CC0). The scans serve as digital references. This experiment removes added synthetic noise and makes no claim about the original condition of the prints.</p>
-        <ol class="sources" id="source-list"><li><a href="https://www.metmuseum.org/art/collection/search/45434"><i>Under the Wave off Kanagawa</i></a> (JP1847). H. O. Havemeyer Collection, Bequest of Mrs. H. O. Havemeyer, 1929.</li><li><a href="https://www.metmuseum.org/art/collection/search/55736"><i>South Wind, Clear Sky</i></a> (JP2960). Henry L. Phillips Collection, Bequest of Henry L. Phillips, 1939.</li><li><a href="https://www.metmuseum.org/art/collection/search/56242"><i>The Waterwheel at Onden</i></a> (JP2967). Henry L. Phillips Collection, Bequest of Henry L. Phillips, 1939.</li><li><a href="https://www.metmuseum.org/art/collection/search/55735"><i>Ejiri in Suruga Province</i></a> (JP2953). Henry L. Phillips Collection, Bequest of Henry L. Phillips, 1939.</li><li><a href="https://www.metmuseum.org/art/collection/search/55228"><i>Tago Bay near Ejiri on the Tōkaidō</i></a> (JP1288). Rogers Fund, 1922.</li><li><a href="https://www.metmuseum.org/art/collection/search/56727"><i>Kajikazawa in Kai Province</i></a> (JP2581). The Howard Mansfield Collection, Purchase, Rogers Fund, 1936.</li></ol>
-        <p>For the gallery, we crop and resample each scan to 1,120 × 624 pixels. We add Gaussian noise at σ = 25, clip to [0, 1] and sample 128 × 128 patches at even coordinates for 3,000 updates. We apply the resulting model to the whole noisy crop. The <a href="data/prints.json">image manifest</a> records all crop coordinates.</p>
-      </details>
-      <details>
-        <summary>Benchmarks, metrics and related work</summary>
-        <ol class="sources">
-          <li>Mansour and Heckel. <a href="https://cvpr.thecvf.com/media/cvpr-2023/Slides/21064_2QXyUGU.pdf">Conference slides</a>. CVPR 2023.</li>
-          <li><a href="https://r0k.us/graphics/kodak/">Kodak Lossless True Color Image Suite</a>. We use all 24 photographs, in file order. Original photographs remain at the source.</li>
-          <li>Wang et al. <a href="https://doi.org/10.1109/TIP.2003.819861">Image Quality Assessment: From Error Visibility to Structural Similarity.</a> IEEE Transactions on Image Processing, 2004.</li>
-          <li>Lehtinen et al. <a href="https://proceedings.mlr.press/v80/lehtinen18a.html">Noise2Noise: Learning Image Restoration without Clean Data.</a> ICML 2018.</li>
-          <li>Huang et al. <a href="https://arxiv.org/abs/2101.02824">Neighbor2Neighbor: Self-Supervised Denoising from Single Noisy Images.</a> CVPR 2021.</li>
-        </ol>
-      </details>
-      <div class="citation-head"><h3>Cite the paper</h3>
-        <button class="minor" id="copy-btn"><svg class="icon"><use href="#copy"/></svg><span aria-live="polite">Copy BibTeX</span></button>
-      </div>
-      <p>Youssef Mansour and Reinhard Heckel. <i>Zero-Shot Noise2Noise: Efficient Image Denoising without any Data.</i> CVPR 2023, pp. 14018–14027. <a href="https://doi.org/10.1109/CVPR52729.2023.01347">DOI</a> <a href="https://arxiv.org/abs/2303.11253">arXiv</a></p>
-      <pre id="bib"><code>@inproceedings{mansour2023zero,
-  author    = {Mansour, Youssef and Heckel, Reinhard},
-  title     = {Zero-Shot {Noise2Noise}: Efficient Image
-               Denoising without any Data},
-  booktitle = {Proceedings of the IEEE/CVF Conference
-               on Computer Vision and Pattern Recognition},
-  year      = {2023},
-  pages     = {14018--14027},
-  doi       = {10.1109/CVPR52729.2023.01347}
-}</code></pre>
-    </div>
+  <section class="citation measure" id="citation">
+    <h2>Paper and materials</h2>
+    <p>Youssef Mansour and Reinhard Heckel. <a href="https://arxiv.org/pdf/2303.11253"><i>Zero-Shot Noise2Noise: Efficient Image Denoising without any Data</i></a>. CVPR 2023, pp. 14018–14027. <a href="https://doi.org/10.1109/CVPR52729.2023.01347">DOI</a></p>
+    <p>This independent project reproduces the Kodak24 results and adds the shared-noise experiment. The six Hokusai prints come from <a href="notes.html#sources">The Metropolitan Museum of Art</a>. All noise in these experiments is synthetic.</p>
+    <p class="end-links"><a href="notes.html#objective">Technical notes</a><a href="https://github.com/101yang101/zero-shot-noise2noise">Code and data</a><a href="https://colab.research.google.com/github/101yang101/zero-shot-noise2noise/blob/main/experiments/wave.ipynb">Wave notebook</a></p>
   </section>
 </main>
-<footer class="wide">
-  <img src="assets/mark.svg" width="23" height="23" alt=""><p>An independent course project on the work of Mansour and Heckel.<br>All visual explanations and additional experiments were prepared for this study.</p>
-  <a href="#top">Back to top ↑</a>
-</footer>
+<footer><a href="#top">Back to the wave ↑</a></footer>
 <dialog id="full-image" aria-label="Enlarged image comparison">
   <div class="dialog-bar"><b id="big-title">Image comparison</b>
     <div class="tabs zoom" role="group" aria-label="Zoom factor"><button aria-pressed="true" data-zoom="1">Fit</button><button aria-pressed="false" data-zoom="2">2×</button><button aria-pressed="false" data-zoom="4">4×</button></div>
@@ -591,21 +244,14 @@
     <div class="wipe" id="large-wipe" style="--cut:34%">
       <img id="large-after" src="media/gallery/wave-out.webp" class="under" width="1120" height="624" alt="Restoration" draggable="false">
       <img id="large-before" src="media/gallery/wave-in.webp" class="over" width="1120" height="624" alt="Comparison view" draggable="false">
-      <span class="badge tag-a" id="large-left"></span><span class="badge tag-b">ZS-N2N</span>
+      <span class="badge tag-a" id="large-left"></span><span class="badge tag-b">Denoised</span>
       <span class="divider"><span><svg class="icon"><use href="#prev"/></svg><svg class="icon"><use href="#next"/></svg></span></span>
       <input aria-label="Enlarged comparison position" id="large-split" type="range" min="0" max="100" step="0.5" value="34">
     </div>
   </div>
-  <div class="dialog-bar foot"><span id="zoom-note">Drag the divider. Select a magnification to inspect fine detail.</span><a href="media/gallery/wave-out.webp" id="save-output" download>Save output <svg class="icon"><use href="#save"/></svg></a></div>
-</dialog>
-<dialog id="cinema" aria-label="Experiment walkthrough">
-  <div class="dialog-bar"><b>One image, two training views</b><button class="close" aria-label="Close film"><svg class="icon"><use href="#close"/></svg></button></div>
-  <video controls playsinline preload="none" poster="media/poster.jpg" width="1440" height="810">
-    <source data-file="media/study.mp4" type="video/mp4">
-    <source data-file="media/study.webm" type="video/webm">
-    <track id="captions" kind="captions" srclang="en" label="English" src="media/study.vtt">
-  </video>
-  <div class="dialog-bar foot"><a href="media/transcript.txt">Read transcript</a><a href="media/study.mp4" download>Download film <svg class="icon"><use href="#save"/></svg></a></div>
+  <div class="dialog-bar foot">
+      <label class="ref"><input type="checkbox" id="reference"> Compare with clean scan</label>
+      <span id="zoom-note">Drag the line to compare.</span></div>
 </dialog>
 </body>
 </html>

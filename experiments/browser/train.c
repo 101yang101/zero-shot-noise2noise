@@ -1,5 +1,5 @@
 /*
- * A small, dependency-free ZS-N2N trainer for an opt-in browser demonstration.
+ * A small, dependency-free ZS-N2N trainer for the in-article browser demonstration.
  * HWC storage. The two views and the full image share every parameter.
  * Compile with build.py. The study itself uses the full PyTorch model.
  */

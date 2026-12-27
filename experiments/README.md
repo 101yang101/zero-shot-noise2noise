@@ -87,7 +87,7 @@ Adam starts at 0.001 with default moment parameters. StepLR halves the rate afte
 
 * RGB values lie in [0, 1]. Gaussian σ is measured in eight-bit units. The benchmark and gallery clip Gaussian observations before fitting. Poisson observations are drawn as Poisson(λx)/λ and remain unbounded during fitting.
 * The probe keeps Gaussian observations unbounded to preserve the specified noise covariance. The five aligned conditions mix white noise and an independent draw shared by four pixels. The respective variance fractions are 1 − ρ and ρ. The sixth condition shifts the fully shared field one pixel along both axes, with periodic wraparound. The sampling grid and the reference never move.
-* Input and output scores use clipped floating-point RGB values. PSNR is −10 log₁₀(MSE) for unit range. SSIM uses valid 11 × 11 separable Gaussian windows with standard deviation 1.5, population moments and constants 0.01² and 0.03². We average windows and channels, then give each image equal weight. Display assets are rounded to eight bits only after scoring. For the optional error maps in Figure 5, we take absolute differences between those displayed bytes and the reference, divide by 255 and average RGB channels. A fixed ramp saturates at 0.20. The accompanying MAE averages all values without saturating them. The notebook uses the corresponding floating-point arrays before rounding.
+* Input and output scores use clipped floating-point RGB values. PSNR is −10 log₁₀(MSE) for unit range. SSIM uses valid 11 × 11 separable Gaussian windows with standard deviation 1.5, population moments and constants 0.01² and 0.03². We average windows and channels, then give each image equal weight. Display assets are rounded to eight bits only after scoring. For the optional error maps in the supplement, we take absolute differences between those displayed bytes and the reference, divide by 255 and average RGB channels. A fixed ramp saturates at 0.20. The accompanying MAE averages all values without saturating them. The notebook uses the corresponding floating-point arrays before rounding.
 * Within each print and trial, the six probe conditions share the underlying noise draws and initialization. Figures average the three trials of each print before computing the sample standard deviation across the six print means. The displayed images always use trial 1 (index 0). The probe is a controlled example of spatial dependence. It cannot characterize all camera noise.
 
 ### Cross-view correlations
@@ -105,43 +105,51 @@ Two 3 × 3 convolutions and a pointwise head limit spatial support to 5 × 5. Gr
 ### Files and provenance
 
 * [scores.csv](../data/scores.csv) gives one row per fit. `level` means σ for Gaussian noise or λ for Poisson noise. `rho` is the common variance fraction. `shift` is the displacement in each axis. A zero `patch` means full-observation training. `raw_input_psnr` scores the tensor used for fitting before any *evaluation* clipping. `pair_corr` is the Pearson correlation of the two downsampled noise fields. `rgb_sha256` hashes the reference as contiguous H × W × 3 unsigned bytes.
-* Figure 4 holds the axes and 24 matched pairs fixed while switching between 1,000, 2,000 and 3,000 updates. Positive differences favor the full loss. A full update evaluates the network on the two views and the original image. Equal update counts therefore have different computational costs. The default comparison and tabulated final values use 3,000 updates.
+* The ablation plot holds the axes and 24 matched pairs fixed while switching between 1,000, 2,000 and 3,000 updates. Positive differences favor the full loss. A full update evaluates the network on the two views and the original image. Equal update counts therefore have different computational costs. The default comparison and tabulated final values use 3,000 updates.
 * The stopping-rule diagnostic first compares the same fits at fixed budgets of 1,000, 2,000 and 3,000 steps. We count changes from step 2,000 to the end outside a descriptive ±0.10 dB band. An additional comparison uses the 24 saved states of each full Kodak24 run. It reports the mean, across images, of each image’s maximum saved PSNR. This uses the clean reference for model selection and appears solely as a leakage diagnostic. Every comparison to the paper uses step 3,000.
 * [trajectories.csv](../data/trajectories.csv) records PSNR and both loss terms **after** the indicated update. For gallery fits, these diagnostics are evaluated on the complete 1,120 × 624 observation, while each optimizer update samples a patch with even origin. Window coordinates use the initialization seed plus 104729.
-* Figure 2 takes a 32 × 32 crop around the same center as the 128 × 128 probe. Each 2 × 2 block becomes a pixel in each 16 × 16 view. The diagonal means are computed from the displayed RGB bytes. The gap map and numbers use the green channel, preserving the half-integers before display rounding. Values of 64 and above share the brightest color.
+* The sampling animation takes a 32 × 32 crop around the same center as the 128 × 128 probe. Each 2 × 2 block becomes a pixel in each 16 × 16 view. The diagonal means are computed from the displayed RGB bytes. The green-channel example preserves half-integers before display rounding. Block 12 of row 8 gives 153 and 161. The real-valued training views use the unrounded observation.
 * [prints.json](../data/prints.json) records the six public-domain Hokusai prints, accession numbers, source files, hashes, crop boxes and detail centers. These scans come from [The Metropolitan Museum of Art, Open Access](https://www.metmuseum.org/hubs/open-access). The included reference crops in `media/plates` and `media/details` suffice for all runs. To rebuild from the museum files, use `python experiments/prepare.py prints`. The crop uses left and top inclusive, right and bottom exclusive coordinates, followed by Lanczos resampling.
 * [export.py](export.py) writes lossless WebP comparisons, the measured frames used by the film, numeric data for the browser, parameter archives and both CSV files. The default export requires all 282 fits.
 
-## Browser experiment and research film
+## Training in the article
 
-[train.c](browser/train.c) implements convolution, backpropagation and Adam for the smaller 16-channel demonstration. It runs in a worker with a 96 × 96 patch, 2,819 parameters and a fixed step size of 0.002. No user image is transmitted. Within a single tab, the comparison table holds up to six completed conditions on the same patch and noise level. The plot can overlay any other saved curve. Changing the patch or σ clears this table. The single-run CSV stores the current trajectory, while “Export table” saves the endpoints of the paired trials. The browser model has fewer channels and takes fewer optimization steps than the networks used in the study. For the browser check, use Node.js 20+ and PyTorch. Zig 0.13.0 is only needed to rebuild the embedded scalar and SIMD WebAssembly modules.
+[train.c](browser/train.c) implements convolution, backpropagation and Adam for the 16-channel demonstration. A Web Worker receives a single noisy 96 × 96 patch. It trains 2,819 parameters using both loss terms, a fixed learning rate of 0.002 and 1,000 updates. A seeded Gaussian draw with standard deviation 25/255 is added to the eight-bit reference crop. Inputs stay unclipped during training. Error figures use clipped RGB. The signed residual is displayed as 0.5 plus twice the network output. The formal experiments above use a separate 48-channel PyTorch model.
+
+The first visit to the figure begins a fit automatically. If the first ten worker steps take over 290 ms, the wave example continues with a labeled replay of 40 saved states produced from the same model, seed and crop. A deliberate rerun and a user-selected picture always train locally. No picture is transmitted. An incompatible device sees the saved result. The default example reaches 25.92437 dB from 21.19605 dB. With reduced motion the page opens with the saved result.
+
+To compare the scalar and SIMD WebAssembly modules with PyTorch, use Node.js 20+ and the Python environment above. The check covers both loss choices, gradients and an Adam step at a shared test rate of 0.001. Only rebuilding the modules requires Zig 0.13.0. Set `NODE` and `ZIG` to point to alternate executables.
 
 ```sh
-python experiments/browser/build.py
 python experiments/browser/check.py
+node experiments/browser/live-still.cjs --verify
 ```
 
-The check compares both modules with PyTorch, including both loss settings, all gradients and an Adam step at a shared test rate of 0.001. The `ZIG` and `NODE` environment variables can point to the executables.
+To rebuild the modules, run `python experiments/browser/build.py`, then `node experiments/browser/live-still.cjs` to regenerate three stills, the 40-frame sheet and the score trace.
 
-The film uses only measured training snapshots, original diagrams and the print assets. It can be rendered directly from the repository with Pillow and FFmpeg (libx264 and libvpx-vp9).
+## Rebuilding the visual explanation
 
-```sh
-python experiments/film/render.py --posters --sheet review.jpg --movie
-```
-
-Set `FFMPEG` to override the executable. The output includes a 60-second silent MP4, a WebM alternative, a WebVTT track and a transcript. The Source Serif 4 and Source Sans 3 font licenses accompany the font files in `assets/fonts/` and `experiments/film/`.
-
-
-## Optional interface check
-
-With Node.js, Playwright and Chromium installed, run `node experiments/browser/page-test.cjs` from the root. It exercises the comparison slider, zoom, paired sampling, loss terms, 24-image ablation, all 36 detail conditions and error maps, the two scales of the gradient maps, recorded checkpoints, file import and two matched live fits. The check also opens the project at nine viewport widths and validates the PNG and CSV downloads. Set `BROWSER_EXECUTABLE` to select a local Chromium binary, `BROWSER_ENGINE` to test other Playwright engines, or `PROJECT_URL` to test a deployed copy.
-## Static reading mode
-
-The default observations, result tables and core plots are also available with JavaScript disabled. The plots in [media/figures](../media/figures/) come from the same SVG exporters that serve the interactive controls. After changing the measurements or diagrams, update this fallback using an installed copy of Playwright with Chromium. This step is optional when viewing the released site.
+From the repository root, install Playwright locally or use an existing Node environment with Playwright available. Chromium and FFmpeg with libx264 and libvpx-vp9 are needed for encoding. The `BROWSER_EXECUTABLE` and `FFMPEG` variables select local binaries.
 
 ```sh
+npm install --no-save playwright
+npx playwright install chromium
+python experiments/film/plates.py
+node experiments/film/render.cjs --figures --movie
+python experiments/browser/tables.py
 node experiments/browser/reading.cjs
-node experiments/browser/reading.cjs --verify
 ```
 
-The first command refreshes the numeric text inside `index.html` and the four SVG files. The second checks that they still match the interactive figures. Both exercise the no-script view at four viewport widths.
+[plates.py](film/plates.py) replays the gallery model without optimizing it. Both orderings of the scale figure use the same parameters, without clipping between operations. Four selected channels in each hidden layer are stretched separately for display. The two diagonal averages in the small numerical illustration use the rounded green-channel bytes at the indicated positions. See [the drawing code](../assets/illustrations.js) and [the two layouts](../assets/film.js).
+
+The renderer supplies the 13-second sampling clip, the 60-second silent film in 1920 × 1080 and 1080 × 1920, VP9 alternatives, English captions and a transcript. The main article draws the figures directly at the current scale. The appendix can also draw the film when playback is unavailable. The font licenses are in [assets/fonts](../assets/fonts). Run `node experiments/film/render.cjs --review` in a scratch directory using the script’s full path to inspect representative frames without encoding. The flags `--portrait` and `--captions` rebuild the vertical film or text alone.
+
+## Reviewing a release
+
+```sh
+python experiments/browser/tables.py --verify
+node experiments/browser/reading.cjs --verify
+node experiments/browser/page-test.cjs --timings
+```
+
+The first check compares all six rows of the main table and verifies eight numerical sections in the appendix. The second verifies four SVGs for wide and narrow screens and two diagrams of spatial correlation in the static article. The browser test exercises the animated sequence, keyboard and pointer input, pause and resume, local files, all 144 image and score combinations in the contact sheets, both derivative scales, the film and reading without JavaScript. It also checks layouts at 14 widths from 320 to 1,920 pixels. The optional `--timings` checks that figures do not begin while only partially visible. Use `BROWSER_ENGINE` to select a Playwright engine or `PROJECT_URL` to test a hosted site.

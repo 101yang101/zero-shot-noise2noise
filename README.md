@@ -1,6 +1,6 @@
 # Zero-Shot Noise2Noise
 
-**[Interactive project page](https://101yang101.github.io/zero-shot-noise2noise/)** · [Original paper](https://arxiv.org/abs/2303.11253) · [One-minute film](https://101yang101.github.io/zero-shot-noise2noise/media/study.mp4) · [Wave notebook](experiments/wave.ipynb) · [Reproduction instructions](experiments/README.md)
+**[Interactive project page](https://101yang101.github.io/zero-shot-noise2noise/)** · [Original paper](https://arxiv.org/abs/2303.11253) · [One-minute film](https://101yang101.github.io/zero-shot-noise2noise/notes.html#film) · [Wave notebook](experiments/wave.ipynb) · [Reproduction instructions](experiments/README.md)
 
 [![A noisy and denoised detail of Hokusai's Great Wave](media/preview.jpg)](https://101yang101.github.io/zero-shot-noise2noise/)
 
@@ -8,15 +8,17 @@ An independent visual study of *Zero-Shot Noise2Noise: Efficient Image Denoising
 
 The method turns neighboring pixels in one image into two training views. What happens when the views agree on the noise as well as the image? We vary the fraction of noise shared by each 2 × 2 block. Then we shift the very same noise field by one pixel along both axes. The noise values stay fixed while their alignment with the training pairs changes.
 
-## Read the figures
+## Follow one crest of the wave
 
-* [Image comparison](https://101yang101.github.io/zero-shot-noise2noise/#viewer) — Drag the divider, zoom in, or switch to the digital reference. Six Hokusai prints each have their own fitted network.
-* [Paired sampling](https://101yang101.github.io/zero-shot-noise2noise/#method) — Pick a pixel block, test a ramp and a checkerboard, and follow both paths of the consistency term.
-* [Kodak24 reproduction](https://101yang101.github.io/zero-shot-noise2noise/#results) — Inspect the six noise settings and compare the full and ablated objectives on a photograph of your choice. Switch between 1,000, 2,000 and 3,000 updates to see when the mean difference changes sign.
-* [Spatial dependence](https://101yang101.github.io/zero-shot-noise2noise/#noise) — Explore the shared-noise experiment and error maps. Compare the predicted and measured [spatial correlations](https://101yang101.github.io/zero-shot-noise2noise/#neighbors) across training views, then [differentiate the fitted networks](https://101yang101.github.io/zero-shot-noise2noise/#sensitivity) to see how each input pixel affects the restored center. [Replay 18 saved updates](https://101yang101.github.io/zero-shot-noise2noise/#replay) to compare the training objective with reference PSNR.
-* [Browser experiment](https://101yang101.github.io/zero-shot-noise2noise/#lab) — Train a smaller network with WebAssembly. Input files stay in the browser. Export a restored patch or its measurements.
+The [article](https://101yang101.github.io/zero-shot-noise2noise/) first shows the output, then retraces the work needed to produce it. Follow the foam in Hokusai’s print from four noisy pixels to a denoised image. Each drawing starts when it comes into view and holds its last frame. The diagrams, the [one-minute film](https://101yang101.github.io/zero-shot-noise2noise/notes.html#film) and the mobile edition share the same source.
 
-Select **Save SVG** under Figures 2, 4 or 5 to download a self-contained vector diagram with the selected block, photograph or print highlighted. The file includes a caption and the project URL. The sensitivity diagram exports all six noise settings at the selected scale.
+* [The two diagonals](https://101yang101.github.io/zero-shot-noise2noise/#method) turn the green-channel values 69 and 237 into 153. The other two pixels, 207 and 115, give 161. Select any of the 256 blocks with the pointer or arrow keys.
+* [Cross-prediction](https://101yang101.github.io/zero-shot-noise2noise/#prediction) uses real hidden channels and signed residuals from a fitted network. [Scale consistency](https://101yang101.github.io/zero-shot-noise2noise/#consistency) compares denoising before and after averaging.
+* [Browser training](https://101yang101.github.io/zero-shot-noise2noise/#lab) fits a small network on a crop. The worker receives only the noisy patch. A labeled replay keeps the first example short on slow devices. Choosing a file keeps it on the device.
+* [Kodak24](https://101yang101.github.io/zero-shot-noise2noise/#results) compares the six noise settings with the paper. For the ablation, the same 24 photo pairs are followed across three training budgets. Adding the consistency term helped 18 photographs after 3,000 updates. The mean gain was 0.26 dB, smaller than the 1.06 dB in the paper.
+* [Shared noise](https://101yang101.github.io/zero-shot-noise2noise/#noise) compares three networks on the same wave detail at 18 saved checkpoints. A low training loss can coexist with poor restoration. Across six prints the mean output PSNR drops from 28.70 to 20.60 dB under full sharing. [Shifting the noise](https://101yang101.github.io/zero-shot-noise2noise/#neighbors) raises the mean to 23.79 dB. This comparison holds the shared fraction at 100%.
+
+The [technical supplement](https://101yang101.github.io/zero-shot-noise2noise/notes.html#objective) includes the equations, [all 24 matched pairs](https://101yang101.github.io/zero-shot-noise2noise/notes.html#ab-data), [six contact sheets and error maps](https://101yang101.github.io/zero-shot-noise2noise/notes.html#error-study), [an exact failure case](https://101yang101.github.io/zero-shot-noise2noise/notes.html#proof) and [the learned filters’ local responses](https://101yang101.github.io/zero-shot-noise2noise/notes.html#sensitivity). The clean references are used for generating and evaluating corruptions. They never enter the training loss.
 
 ## Verify the data
 
@@ -30,7 +32,7 @@ The audit uses only the Python standard library. For a check using PyTorch, the 
 
 ## View the page offline
 
-Download the repository, extract it and open `index.html` in a modern browser. There is no build step. All display assets, fonts, training frames, the video and the browser model are local. With scripting disabled, the core figures, tables and direct film link remain available. External references and Colab require a connection. To serve it over HTTP, run `python -m http.server 8000 --bind 127.0.0.1` from this directory and open [the local preview](http://127.0.0.1:8000/).
+Download the repository, extract it and open `index.html` in a modern browser. There is no build step. All display assets, fonts, training frames, the video and the browser model are local. With scripting disabled, the figures and tables remain available with a native player in the supplement. For readers who request reduced motion, the diagrams open on their conclusions. Use the motion control in the header to pause or resume. External references and Colab require a connection. To serve it over HTTP, run `python -m http.server 8000 --bind 127.0.0.1` from this directory and open [the local preview](http://127.0.0.1:8000/).
 
 ## Attribution and scope
 

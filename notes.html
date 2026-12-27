@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Technical notes and film — Zero-Shot Noise2Noise</title>
+  <meta name="description" content="A visual companion to the CVPR 2023 paper by Mansour and Heckel. Compare six prints, reproduce the Kodak24 results and test what happens when two views share noise.">
+  <meta name="theme-color" content="#fdfcf8">
+  <meta property="og:title" content="Zero-Shot Noise2Noise">
+  <meta property="og:description" content="A single-image denoising experiment, six woodblock prints and a test of spatial independence.">
+  <meta property="og:image" content="https://101yang101.github.io/zero-shot-noise2noise/media/preview.jpg">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://101yang101.github.io/zero-shot-noise2noise/notes.html">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://101yang101.github.io/zero-shot-noise2noise/notes.html">
+  <link rel="icon" href="assets/mark.svg">
+  <link rel="stylesheet" href="assets/style.css">
+  <script>if(document.documentElement.classList)document.documentElement.classList.add('js')</script>
+  <script defer src="data/study.js"></script>
+  <script defer src="data/patches.js"></script>
+  <script defer src="assets/illustrations.js"></script>
+  <script defer src="assets/film.js"></script>
+  <script defer src="data/captions.js"></script>
+  <script defer src="assets/story.js"></script>
+  <script defer src="assets/notes.js"></script>
+</head>
+<body id="top" class="supplement">
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="jump" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+  <symbol id="prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
+  <symbol id="resume" viewBox="0 0 24 24"><path d="m6 4 13 8-13 8Z" fill="currentColor"/></symbol>
+  <symbol id="repeat" viewBox="0 0 24 24"><path d="M4.5 10a8 8 0 1 1 1 7M4.5 3v7h7"/></symbol>
+  <symbol id="contents" viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h18"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to article</a>
+<header class="mast"><div class="mast-in">
+  <a class="brand" href="index.html"><img width="22" height="22" src="assets/mark.svg" alt="">ZS-N2N</a>
+  <nav aria-label="Contents" id="nav"><a href="index.html">Main article</a><a href="#objective">Equations</a><a href="#measurements">Measurements</a><a href="#error-study">Image study</a><a href="#sources">Sources</a></nav>
+  <button class="motion" id="motion" aria-label="Pause motion" title="Pause motion"><svg class="icon"><use href="#pause"/></svg><span>Pause motion</span></button>
+  <button class="menu-toggle" id="menu" aria-label="Contents" aria-controls="nav" aria-expanded="false"><svg class="icon"><use href="#contents"/></svg></button>
+</div><span class="progress" aria-hidden="true"></span></header>
+<main id="main">
+  <header class="note-title">
+    <p><a href="index.html">Zero-Shot Noise2Noise</a></p>
+    <h1>Technical notes and film</h1>
+  </header>
+  <figure class="movie wide" id="film">
+    <video id="study-film" controls muted autoplay playsinline preload="none" controlslist="nodownload" width="1920" height="1080" poster="media/poster.jpg" aria-label="A one-minute animation of denoising from a single picture">
+      <source media="(max-width: 680px) and (orientation: portrait)" src="media/study-mobile.mp4" type="video/mp4">
+      <source media="(max-width: 680px) and (orientation: portrait)" src="media/study-mobile.webm" type="video/webm">
+      <source src="media/study.mp4" type="video/mp4">
+      <source src="media/study.webm" type="video/webm">
+      <track id="captions" kind="captions" srclang="en" label="English">
+    </video>
+    <div hidden id="film-drawing">
+      <canvas id="film-canvas" role="img" aria-label="One-minute illustrated film. A transcript follows."></canvas>
+      <button class="reprise" id="film-replay" aria-label="Replay the film" title="Replay"><svg class="icon"><use href="#repeat"/></svg></button>
+    </div>
+    <figcaption><i>From one noisy image to two training views.</i> A one-minute silent film based on the wave experiments. <a href="media/transcript.txt">Transcript</a></figcaption>
+  </figure>
+
+  <section class="section" id="objective">
+    <div class="measure">
+      <h2>Training objective</h2>
+      <p>For each RGB channel, partition the noisy observation <i>y</i> into disjoint 2 × 2 blocks. Write the four pixels as <i>a, b</i> in the top row and <i>c, d</i> below. Averaging opposite corners gives two views.</p>
+      <div class="equations pair-eq">
+        <div class="a">A = D₁(y) = (b + c) / 2</div>
+        <div class="b">B = D₂(y) = (a + d) / 2</div>
+      </div>
+      <p>A local plane <i>x(i, j) = u + vi + wj</i> has the same average <i>u + (v + w) / 2</i> on both diagonals. The equality fails for a checkerboard. A fine texture can therefore be mistaken for noise.</p>
+      <figure class="example-pairs">
+        <div><h3>Linear ramp</h3><div class="cells"><b>60</b><b>100</b><b>80</b><b>120</b></div><p><b class="a">A = 90</b> &nbsp; <b class="b">B = 90</b></p></div>
+        <div><h3>Checkerboard</h3><div class="cells"><b>60</b><b>120</b><b>120</b><b>60</b></div><p><b class="a">A = 120</b> &nbsp; <b class="b">B = 60</b></p></div>
+      </figure>
+      <h3>Prediction and consistency</h3>
+      <p>Let the residual network <i>f<sub>θ</sub></i> estimate noise, and let <i>g(z) = z − f<sub>θ</sub>(z)</i>. For the mean squared error <i>m</i> over pixels and channels, the two terms in <a href="https://arxiv.org/pdf/2303.11253#page=6">Mansour and Heckel, §3.2</a> are</p>
+      <div class="equations">
+        <div>L<sub>pair</sub> = ½ [ m(g(A), B) <wbr>+ m(g(B), A) ]</div>
+        <div>L<sub>scale</sub> = ½ [ m(g(A), D₁(g(y))) <wbr>+ m(g(B), D₂(g(y))) ]</div>
+        <div>L = L<sub>pair</sub> + L<sub>scale</sub></div>
+      </div>
+      <p>Gradients flow through both paths. We use two 3 × 3 convolutions with 48 channels, each followed by a leaky ReLU with slope 0.2, and a final 1 × 1 RGB projection. The model has a 5 × 5 receptive field and 22,275 trainable parameters including biases.</p>
+      <h3>When a noisy target is useful</h3>
+      <p>Fix a clean scene. Write view B as a clean target <i>x<sub>B</sub></i> plus noise <i>ε<sub>B</sub></i>. If the target noise has conditional mean zero given A, the cross term in the expected squared error vanishes. For a fixed predictor,</p>
+      <div class="equations"><div>E m(g(A), B) = E m(g(A), x<sub>B</sub>) <wbr>+ E m(ε<sub>B</sub>, 0).</div></div>
+      <p>The last term is independent of the predictor. This explains the appeal of a noisy target in expectation. A finite image can still be memorized. Clean diagonals can differ, and clipping near black or white can introduce bias. The argument concerns only the pair term.</p>
+      <p>In the <a href="index.html#pairing">animated example</a> the 32 × 32 region starts at (400, 164) on the gallery observation. We show green-channel values from its eight-bit display copy. The two CNN illustrations use the actual fitted network and unrounded inputs. Each stack shows four of the 48 channels from one layer, stretched separately for contrast. We show signed residuals as mid-gray plus twice the predicted noise.</p>
+    </div>
+  </section>
+
+  <section class="section" id="measurements">
+    <div class="measure">
+      <h2>Reproduction on Kodak24</h2>
+      <p>Each of the 24 photographs contributes a 256 × 256 center crop. We fit a fresh model for every observation, following the <a href="https://colab.research.google.com/drive/1i82nyizTdszyHkaHBuKPbWnTzao8HF9b">authors’ notebook</a>. Adam starts at 0.001. Its learning rate halves every 1,000 updates. We report the final prediction at update 3,000, with no model selection on the reference.</p>
+      <p>For RGB values in [0, 1], Gaussian noise has standard deviation σ / 255. We clip Gaussian observations before training on Kodak and the gallery. Poisson data follow Poisson(λ<i>x</i>) / λ and stay unclipped during training. We clip for scoring. PSNR is −10 log₁₀(MSE) in dB. For SSIM we average valid 11 × 11 Gaussian windows (standard deviation 1.5), then channels and images.</p>
+    </div>
+    <div class="reading-width">
+      <!-- BEGIN benchmark -->
+        <table class="data "><caption>Mean PSNR (dB) and output SSIM on 24 photographs</caption>
+        <thead><tr>
+        <th scope="col">Noise</th><th scope="col">Input</th><th scope="col">Ours</th><th scope="col">Paper</th><th scope="col">Δ</th><th scope="col">SSIM</th>
+        </tr></thead><tbody>
+        <tr><th scope="row">σ = 10</th><td>28.22</td><td>33.30</td><td>33.69</td><td>−0.39</td><td>0.906</td></tr>
+        <tr><th scope="row">σ = 25</th><td>20.41</td><td>28.76</td><td>29.07</td><td>−0.31</td><td>0.782</td></tr>
+        <tr><th scope="row">σ = 50</th><td>14.83</td><td>24.62</td><td>24.81</td><td>−0.19</td><td>0.609</td></tr>
+        <tr><th scope="row">λ = 50</th><td>20.99</td><td>29.32</td><td>29.45</td><td>−0.13</td><td>0.804</td></tr>
+        <tr><th scope="row">λ = 25</th><td>18.07</td><td>27.47</td><td>27.52</td><td>−0.05</td><td>0.732</td></tr>
+        <tr><th scope="row">λ = 10</th><td>14.39</td><td>24.92</td><td>24.92</td><td>0.00</td><td>0.608</td></tr>
+        </tbody></table>
+        <!-- END benchmark -->
+    </div>
+    <div class="measure">
+      <p>A difference of 0.00 at two decimal places means agreement at the precision of the published table. The largest absolute gap is 0.39 dB for Gaussian σ = 10. The paper gives aggregate results and does not identify the exact random draws behind each mean.</p>
+      <h3 id="ab-data">Matched photographs at σ = 25</h3>
+      <p>Each pair uses the same noisy observation and the same initial weights. Here Δ is the PSNR with both loss terms minus the PSNR with only cross-prediction. Negative values favor cross-prediction alone. The average difference at the last update is +0.26 dB with sample standard deviation 0.36 dB.</p>
+    </div>
+    <div class="reading-width paired-table">
+      <!-- BEGIN pairs -->
+        <table class="data pairs"><caption>PSNR at 3,000 and effects at each budget (dB)</caption>
+        <thead><tr>
+        <th scope="col">ID</th><th scope="col">Pair</th><th scope="col">Both</th><th scope="col">Δ 1k</th><th scope="col">Δ 2k</th><th scope="col">Δ 3k</th>
+        </tr></thead><tbody>
+        <tr><th scope="row">01</th><td>27.44</td><td>27.71</td><td>−0.05</td><td>+0.16</td><td>+0.28</td></tr>
+        <tr><th scope="row">02</th><td>29.55</td><td>29.98</td><td>−0.01</td><td>+0.19</td><td>+0.43</td></tr>
+        <tr><th scope="row">03</th><td>29.68</td><td>30.43</td><td>+0.15</td><td>+0.53</td><td>+0.75</td></tr>
+        <tr><th scope="row">04</th><td>30.86</td><td>31.75</td><td>+0.37</td><td>+0.60</td><td>+0.89</td></tr>
+        <tr><th scope="row">05</th><td>26.60</td><td>26.44</td><td>−0.54</td><td>−0.38</td><td>−0.17</td></tr>
+        <tr><th scope="row">06</th><td>27.41</td><td>27.29</td><td>−0.23</td><td>−0.22</td><td>−0.12</td></tr>
+        <tr><th scope="row">07</th><td>28.84</td><td>28.85</td><td>−0.41</td><td>−0.19</td><td>+0.01</td></tr>
+        <tr><th scope="row">08</th><td>27.57</td><td>27.80</td><td>+0.01</td><td>+0.04</td><td>+0.23</td></tr>
+        <tr><th scope="row">09</th><td>30.52</td><td>31.11</td><td>+0.13</td><td>+0.36</td><td>+0.59</td></tr>
+        <tr><th scope="row">10</th><td>30.72</td><td>31.68</td><td>+0.42</td><td>+0.66</td><td>+0.96</td></tr>
+        <tr><th scope="row">11</th><td>27.02</td><td>27.09</td><td>−0.30</td><td>−0.06</td><td>+0.07</td></tr>
+        <tr><th scope="row">12</th><td>29.56</td><td>29.83</td><td>+0.04</td><td>+0.12</td><td>+0.26</td></tr>
+        <tr><th scope="row">13</th><td>25.84</td><td>25.87</td><td>−0.22</td><td>−0.11</td><td>+0.03</td></tr>
+        <tr><th scope="row">14</th><td>27.35</td><td>27.17</td><td>−0.39</td><td>−0.31</td><td>−0.18</td></tr>
+        <tr><th scope="row">15</th><td>28.95</td><td>29.28</td><td>−0.06</td><td>+0.15</td><td>+0.33</td></tr>
+        <tr><th scope="row">16</th><td>28.78</td><td>29.68</td><td>−0.04</td><td>+0.51</td><td>+0.90</td></tr>
+        <tr><th scope="row">17</th><td>29.50</td><td>29.64</td><td>−0.45</td><td>−0.05</td><td>+0.14</td></tr>
+        <tr><th scope="row">18</th><td>25.51</td><td>26.08</td><td>+0.03</td><td>+0.37</td><td>+0.57</td></tr>
+        <tr><th scope="row">19</th><td>28.61</td><td>28.59</td><td>−0.22</td><td>−0.03</td><td>−0.02</td></tr>
+        <tr><th scope="row">20</th><td>28.44</td><td>28.28</td><td>−0.15</td><td>−0.91</td><td>−0.16</td></tr>
+        <tr><th scope="row">21</th><td>27.92</td><td>28.36</td><td>−0.19</td><td>+0.28</td><td>+0.43</td></tr>
+        <tr><th scope="row">22</th><td>28.05</td><td>28.07</td><td>−0.40</td><td>−0.16</td><td>+0.02</td></tr>
+        <tr><th scope="row">23</th><td>30.26</td><td>30.11</td><td>−0.62</td><td>−0.25</td><td>−0.15</td></tr>
+        <tr><th scope="row">24</th><td>28.88</td><td>29.09</td><td>−0.39</td><td>−0.18</td><td>+0.22</td></tr>
+        </tbody></table>
+        <!-- END pairs -->
+    </div>
+    <div class="measure">
+      <h3 id="oracle">A fixed budget versus choosing the best frame</h3>
+      <p>The last column below shows what happens if an observer with access to the clean target picks each image’s best score among the 24 saved states. This uses information unavailable to the denoiser. We exclude these selections from the comparison with the paper.</p>
+      <!-- BEGIN budget -->
+        <table class="data "><caption>PSNR at fixed steps and under selection (dB)</caption>
+        <thead><tr>
+        <th scope="col">Noise</th><th scope="col">1,000</th><th scope="col">2,000</th><th scope="col">3,000</th><th scope="col">Best</th>
+        </tr></thead><tbody>
+        <tr><th scope="row">σ = 10</th><td>33.23</td><td>33.30</td><td>33.30</td><td>33.56</td></tr>
+        <tr><th scope="row">σ = 25</th><td>28.54</td><td>28.69</td><td>28.76</td><td>28.83</td></tr>
+        <tr><th scope="row">σ = 50</th><td>24.50</td><td>24.60</td><td>24.62</td><td>24.67</td></tr>
+        <tr><th scope="row">λ = 50</th><td>29.13</td><td>29.29</td><td>29.32</td><td>29.42</td></tr>
+        <tr><th scope="row">λ = 25</th><td>27.28</td><td>27.44</td><td>27.47</td><td>27.53</td></tr>
+        <tr><th scope="row">λ = 10</th><td>24.80</td><td>24.91</td><td>24.92</td><td>24.97</td></tr>
+        </tbody></table>
+        <!-- END budget -->
+      <p>Between updates 2,000 and 3,000, 23 of the 144 full-model runs gained more than 0.10 dB, while 13 lost more than 0.10 dB. All other changes lay inside that interval.</p>
+      <h3 id="device-check">Numerical repeatability</h3>
+      <p>We ran the six settings and ablation on one Intel GPU. In a separate CPU check on the first twelve photographs at σ = 25, the observation and initial weight hashes matched exactly. The mean absolute difference in final PSNR was 0.00854 dB and the maximum was 0.01968 dB. These repetitions are excluded from the main analysis. They describe the two runs and cannot isolate a hardware effect.</p>
+    </div>
+  </section>
+
+  <section class="section" id="error-study">
+    <div class="measure">
+      <h2>Structure in the noise</h2>
+      <p>The gallery used a different model for each of six 1,120 × 624 digital reproductions. Each update sampled one 128 × 128 patch at an even origin. After 3,000 updates, we ran the learned filter over the whole crop.</p>
+      <!-- BEGIN gallery -->
+        <table class="data "><caption>Gallery PSNR (dB) and final SSIM</caption>
+        <thead><tr>
+        <th scope="col">Print</th><th scope="col">Input</th><th scope="col">Output</th><th scope="col">SSIM</th>
+        </tr></thead><tbody>
+        <tr><th scope="row">The Great Wave</th><td>21.20</td><td>28.88</td><td>0.772</td></tr>
+        <tr><th scope="row">Red Fuji</th><td>20.30</td><td>29.36</td><td>0.736</td></tr>
+        <tr><th scope="row">Onden</th><td>20.28</td><td>27.57</td><td>0.720</td></tr>
+        <tr><th scope="row">Ejiri</th><td>20.59</td><td>28.08</td><td>0.749</td></tr>
+        <tr><th scope="row">Tago Bay</th><td>20.66</td><td>28.93</td><td>0.742</td></tr>
+        <tr><th scope="row">Kajikazawa</th><td>20.32</td><td>29.60</td><td>0.742</td></tr>
+        </tbody></table>
+        <!-- END gallery -->
+      <p>For the grid experiment we took a fixed 128 × 128 detail of each print. We trained separate networks for 1,500 updates with six noise conditions and three paired random seeds per print. In each trial the draws and initialization were shared across conditions. We kept the noisy observations unclipped during fitting.</p>
+      <h3>One trial on each print</h3>
+      <p>Each group shows the first of three trials. Five conditions vary the shared fraction of the noise variance. The last uses the same fully shared field as the fifth, shifted one pixel along both axes. All scores in the gallery below refer to individual runs.</p>
+    </div>
+    <figure class="contact reading-width note-figure" aria-label="First-trial details at six shared noise settings">
+      <div class="print-picks thumbs" id="prints" role="group" aria-label="Select a print detail"></div>
+      <figcaption id="contact-name" aria-live="polite">The Great Wave</figcaption>
+      <div id="contact-sheet">
+        <!-- BEGIN contact -->
+        <div><img src="media/probe/wave-0-out.webp" alt="Independent, wave" width="128" height="128" loading="lazy"><span>Independent</span><strong>27.07 dB</strong></div>
+        <div><img src="media/probe/wave-1-out.webp" alt="25% shared, wave" width="128" height="128" loading="lazy"><span>25% shared</span><strong>24.94 dB</strong></div>
+        <div><img src="media/probe/wave-2-out.webp" alt="50% shared, wave" width="128" height="128" loading="lazy"><span>50% shared</span><strong>22.94 dB</strong></div>
+        <div><img src="media/probe/wave-3-out.webp" alt="75% shared, wave" width="128" height="128" loading="lazy"><span>75% shared</span><strong>21.76 dB</strong></div>
+        <div><img src="media/probe/wave-4-out.webp" alt="100% shared, wave" width="128" height="128" loading="lazy"><span>100% shared</span><strong>21.00 dB</strong></div>
+        <div><img src="media/probe/wave-5-out.webp" alt="100% shifted, wave" width="128" height="128" loading="lazy"><span>100% shifted</span><strong>23.68 dB</strong></div>
+        <!-- END contact -->
+      </div>
+      <div class="steps" id="contact-kind" role="group" aria-label="Image or error map">
+        <button data-kind="in" aria-pressed="false">Input</button>
+        <button data-kind="out" aria-pressed="true">Output</button>
+        <button data-kind="in-error" aria-pressed="false">Input error</button>
+        <button data-kind="out-error" aria-pressed="false">Output error</button>
+      </div>
+      <div id="error-scale" hidden aria-hidden="true"><span>0</span><i></i><span>0.20</span></div>
+      <p id="map-note">PSNR uses the original floating-point predictions after clipping, before display rounding.</p>
+    </figure>
+    <div class="measure">
+      <h3 id="all-conditions">The six conditions</h3>
+      <p>Each print contributes its mean over three runs. The ± values give the sample standard deviation across the six print means. The input PSNR before clipping ranged from 20.167 to 20.170 dB across the conditions. The table uses clipped values for scoring.</p>
+    </div>
+    <div class="reading-width">
+      <!-- BEGIN conditions -->
+        <table class="data conditions"><caption>Correlation, PSNR (dB) and SSIM across the six prints</caption>
+        <thead><tr>
+        <th scope="col">Shared</th><th scope="col">Corr.</th><th scope="col">Input</th><th scope="col">Output ± SD</th><th scope="col">SSIM</th>
+        </tr></thead><tbody>
+        <tr><th scope="row">0%</th><td>−0.002</td><td>20.68</td><td>28.70 ± 4.13</td><td>0.797</td></tr>
+        <tr><th scope="row">25%</th><td>0.399</td><td>20.68</td><td>25.44 ± 1.65</td><td>0.645</td></tr>
+        <tr><th scope="row">50%</th><td>0.666</td><td>20.68</td><td>23.02 ± 0.88</td><td>0.548</td></tr>
+        <tr><th scope="row">75%</th><td>0.857</td><td>20.67</td><td>21.54 ± 0.66</td><td>0.500</td></tr>
+        <tr><th scope="row">100%</th><td>1.000</td><td>20.67</td><td>20.60 ± 0.57</td><td>0.480</td></tr>
+        <tr><th scope="row">100% shifted</th><td>0.001</td><td>20.67</td><td>23.79 ± 1.62</td><td>0.581</td></tr>
+        </tbody></table>
+        <!-- END conditions -->
+    </div>
+    <div class="measure">
+      <p>With fully shared blocks on the sampling grid, the noise in the two diagonal means is identical. The clean image values can still differ. In the aligned, fully shared condition, 11 of 18 trials gained a little PSNR, even as the mean fell below the mean input.</p>
+      <h3 id="proof">An exact failure case</h3>
+      <p>For each color channel, let <i>zᵢ</i> be an independent standard normal draw for each pixel and <i>u</i> another independent draw shared by all four pixels of one block. With <i>s = 25 / 255</i>, define</p>
+      <div class="equations"><div>εᵢ = s ( √(1 − ρ) zᵢ + √ρ u ).</div></div>
+      <p>Each pixel retains variance <i>s²</i>. Each diagonal mean has variance <i>s²(1 + ρ) / 2</i>, and their covariance is <i>s²ρ</i>. The shared component cancels when we take the difference.</p>
+      <div class="equations"><div>Corr(ε<sub>A</sub>, ε<sub>B</sub>) = 2ρ / (1 + ρ)</div><div>Var(ε<sub>A</sub> − ε<sub>B</sub>) = s²(1 − ρ)</div></div>
+      <p>Take a planar image, set ρ = 1 and align the grids. Before clipping, both views agree exactly on signal and noise. Setting the network’s predicted noise to zero makes <i>g(z) = z</i>. The two predictions match their targets, and the identity commutes with averaging. Both losses vanish while every noise value survives.</p>
+      <h3 id="lag">Where the dependence moves</h3>
+      <p>After a periodic one-pixel shift in each direction, one sampling square straddles four different noise blocks. At matching sites the diagonals use disjoint draws, so the theoretical correlation is zero. A horizontal or vertical neighbor in B shares one of the two draws in A. The covariance is <i>s² / 4</i> and the correlation is ½.</p>
+      <p>Let <i>T</i> be the center noise in A and <i>S</i> the sum of the four neighboring noise values in B. The two shared draws each enter <i>S</i> twice. Four others enter once. Hence Var(<i>T</i>) = <i>s² / 2</i>, Var(<i>S</i>) = <i>3s²</i> and Cov(<i>T</i>, <i>S</i>) = <i>s²</i>. Predicting <i>T</i> by <i>S / 3</i> cuts the expected squared error by two thirds relative to zero prediction. We measured a 66.5% reduction across 18 noise fields. This is a calculation on the simulated noise alone.</p>
+    </div>
+  </section>
+
+  <section class="section" id="sensitivity">
+    <div class="measure">
+      <h2>A closer look at the learned filter</h2>
+      <p>We froze the fitted weights from the first trial of each print and condition, giving 36 networks. Then we differentiated one restored value with respect to the same color channel at each of the 25 input positions that can affect it.</p>
+      <p>The maps average signed slopes across interior locations, channels and prints. In the training views, A and B receive equal weight. The center of an identity map would be 1 and the other 24 positions would be zero.</p>
+    </div>
+    <figure class="note-figure gradients wide">
+      <figcaption>Mean local slopes for independent, shared and shifted noise</figcaption>
+      <div class="maps" id="derivatives">
+        <!-- BEGIN slopes -->
+        <div class="map-row" data-scale="views"><div><h3>Independent</h3><div class="kernel"><span style="background:rgb(238,240,235);color:#132f44">0.007</span><span style="background:rgb(242,243,237);color:#132f44">0.002</span><span style="background:rgb(237,239,235);color:#132f44">0.008</span><span style="background:rgb(244,243,237);color:#132f44">−0.001</span><span style="background:rgb(237,239,235);color:#132f44">0.008</span><span style="background:rgb(241,242,237);color:#132f44">0.003</span><span style="background:rgb(230,235,232);color:#132f44">0.015</span><span style="background:rgb(223,229,228);color:#132f44">0.024</span><span style="background:rgb(232,236,232);color:#132f44">0.013</span><span style="background:rgb(242,242,237);color:#132f44">0.002</span><span style="background:rgb(233,236,233);color:#132f44">0.012</span><span style="background:rgb(216,224,225);color:#132f44">0.031</span><span style="background:rgb(111,151,175);color:#000">0.147</span><span style="background:rgb(214,223,224);color:#132f44">0.033</span><span style="background:rgb(231,235,232);color:#132f44">0.014</span><span style="background:rgb(242,243,237);color:#132f44">0.002</span><span style="background:rgb(233,236,233);color:#132f44">0.013</span><span style="background:rgb(222,229,228);color:#132f44">0.024</span><span style="background:rgb(231,235,232);color:#132f44">0.015</span><span style="background:rgb(241,242,237);color:#132f44">0.003</span><span style="background:rgb(238,240,235);color:#132f44">0.006</span><span style="background:rgb(244,244,238);color:#132f44">−0.001</span><span style="background:rgb(237,239,235);color:#132f44">0.008</span><span style="background:rgb(242,243,237);color:#132f44">0.002</span><span style="background:rgb(238,240,235);color:#132f44">0.006</span></div></div><div><h3>100% shared</h3><div class="kernel"><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(243,243,238);color:#132f44">0.001</span><span style="background:rgb(243,243,238);color:#132f44">0.001</span><span style="background:rgb(244,244,237);color:#132f44">−0.001</span><span style="background:rgb(244,244,238);color:#132f44">−0.001</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(244,243,237);color:#132f44">−0.001</span><span style="background:rgb(238,240,235);color:#132f44">0.007</span><span style="background:rgb(243,243,236);color:#132f44">−0.002</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(242,243,237);color:#132f44">0.002</span><span style="background:rgb(235,237,234);color:#132f44">0.010</span><span style="background:rgb(18,86,131);color:#fff">0.968</span><span style="background:rgb(235,238,234);color:#132f44">0.010</span><span style="background:rgb(242,243,237);color:#132f44">0.002</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(243,242,236);color:#132f44">−0.002</span><span style="background:rgb(237,239,235);color:#132f44">0.007</span><span style="background:rgb(244,243,237);color:#132f44">−0.002</span><span style="background:rgb(244,243,237);color:#132f44">−0.001</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(244,244,238);color:#132f44">−0.001</span><span style="background:rgb(243,243,237);color:#132f44">0.001</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span></div></div><div><h3>100% shifted</h3><div class="kernel"><span style="background:rgb(243,241,234);color:#132f44">−0.004</span><span style="background:rgb(236,225,217);color:#132f44">−0.026</span><span style="background:rgb(179,198,207);color:#132f44">0.072</span><span style="background:rgb(235,222,212);color:#132f44">−0.031</span><span style="background:rgb(243,241,235);color:#132f44">−0.004</span><span style="background:rgb(235,224,215);color:#132f44">−0.028</span><span style="background:rgb(222,191,177);color:#132f44">−0.075</span><span style="background:rgb(52,110,147);color:#fff">0.212</span><span style="background:rgb(221,190,175);color:#132f44">−0.076</span><span style="background:rgb(236,224,215);color:#132f44">−0.028</span><span style="background:rgb(176,197,206);color:#132f44">0.075</span><span style="background:rgb(41,102,142);color:#fff">0.225</span><span style="background:rgb(85,133,163);color:#000">0.176</span><span style="background:rgb(41,102,142);color:#fff">0.225</span><span style="background:rgb(177,197,206);color:#132f44">0.074</span><span style="background:rgb(236,224,215);color:#132f44">−0.028</span><span style="background:rgb(221,190,175);color:#132f44">−0.076</span><span style="background:rgb(53,111,148);color:#fff">0.211</span><span style="background:rgb(222,191,177);color:#132f44">−0.074</span><span style="background:rgb(235,223,213);color:#132f44">−0.030</span><span style="background:rgb(243,241,235);color:#132f44">−0.004</span><span style="background:rgb(235,223,213);color:#132f44">−0.030</span><span style="background:rgb(180,199,208);color:#132f44">0.071</span><span style="background:rgb(236,225,216);color:#132f44">−0.027</span><span style="background:rgb(243,240,234);color:#132f44">−0.005</span></div></div></div>
+        <div class="map-row" data-scale="full" hidden><div><h3>Independent</h3><div class="kernel"><span style="background:rgb(238,240,235);color:#132f44">0.007</span><span style="background:rgb(242,243,237);color:#132f44">0.002</span><span style="background:rgb(236,239,234);color:#132f44">0.009</span><span style="background:rgb(244,243,237);color:#132f44">−0.001</span><span style="background:rgb(237,239,235);color:#132f44">0.008</span><span style="background:rgb(241,242,237);color:#132f44">0.003</span><span style="background:rgb(230,234,231);color:#132f44">0.015</span><span style="background:rgb(223,229,228);color:#132f44">0.023</span><span style="background:rgb(232,235,232);color:#132f44">0.014</span><span style="background:rgb(242,243,237);color:#132f44">0.002</span><span style="background:rgb(233,236,233);color:#132f44">0.013</span><span style="background:rgb(217,225,225);color:#132f44">0.030</span><span style="background:rgb(114,153,176);color:#000">0.144</span><span style="background:rgb(215,224,224);color:#132f44">0.032</span><span style="background:rgb(230,234,232);color:#132f44">0.015</span><span style="background:rgb(242,243,237);color:#132f44">0.002</span><span style="background:rgb(233,236,233);color:#132f44">0.013</span><span style="background:rgb(223,229,228);color:#132f44">0.023</span><span style="background:rgb(230,234,232);color:#132f44">0.015</span><span style="background:rgb(241,242,237);color:#132f44">0.003</span><span style="background:rgb(238,240,235);color:#132f44">0.006</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(236,239,234);color:#132f44">0.008</span><span style="background:rgb(242,243,237);color:#132f44">0.002</span><span style="background:rgb(238,240,235);color:#132f44">0.006</span></div></div><div><h3>100% shared</h3><div class="kernel"><span style="background:rgb(244,243,237);color:#132f44">−0.001</span><span style="background:rgb(243,243,237);color:#132f44">0.001</span><span style="background:rgb(242,243,237);color:#132f44">0.002</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(244,244,237);color:#132f44">−0.001</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(244,244,237);color:#132f44">−0.001</span><span style="background:rgb(240,241,236);color:#132f44">0.005</span><span style="background:rgb(244,243,237);color:#132f44">−0.001</span><span style="background:rgb(244,244,238);color:#132f44">−0.001</span><span style="background:rgb(241,242,237);color:#132f44">0.003</span><span style="background:rgb(237,239,235);color:#132f44">0.008</span><span style="background:rgb(18,86,131);color:#fff">0.970</span><span style="background:rgb(237,239,235);color:#132f44">0.008</span><span style="background:rgb(241,242,237);color:#132f44">0.003</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(243,243,236);color:#132f44">−0.002</span><span style="background:rgb(239,241,236);color:#132f44">0.005</span><span style="background:rgb(244,243,237);color:#132f44">−0.001</span><span style="background:rgb(244,244,237);color:#132f44">−0.001</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(243,243,237);color:#132f44">0.002</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span><span style="background:rgb(244,244,238);color:#132f44">0.000</span></div></div><div><h3>100% shifted</h3><div class="kernel"><span style="background:rgb(242,240,233);color:#132f44">−0.006</span><span style="background:rgb(237,226,218);color:#132f44">−0.025</span><span style="background:rgb(170,192,203);color:#132f44">0.082</span><span style="background:rgb(235,223,213);color:#132f44">−0.030</span><span style="background:rgb(243,241,234);color:#132f44">−0.005</span><span style="background:rgb(236,224,215);color:#132f44">−0.028</span><span style="background:rgb(219,185,170);color:#132f44">−0.082</span><span style="background:rgb(52,109,147);color:#fff">0.213</span><span style="background:rgb(219,185,170);color:#132f44">−0.082</span><span style="background:rgb(236,225,217);color:#132f44">−0.026</span><span style="background:rgb(165,189,201);color:#132f44">0.087</span><span style="background:rgb(40,101,141);color:#fff">0.226</span><span style="background:rgb(146,175,191);color:#132f44">0.109</span><span style="background:rgb(40,101,141);color:#fff">0.226</span><span style="background:rgb(165,189,201);color:#132f44">0.087</span><span style="background:rgb(236,225,216);color:#132f44">−0.026</span><span style="background:rgb(219,185,170);color:#132f44">−0.082</span><span style="background:rgb(52,110,147);color:#fff">0.212</span><span style="background:rgb(220,186,171);color:#132f44">−0.081</span><span style="background:rgb(235,224,215);color:#132f44">−0.028</span><span style="background:rgb(242,240,233);color:#132f44">−0.006</span><span style="background:rgb(235,223,214);color:#132f44">−0.029</span><span style="background:rgb(171,193,203);color:#132f44">0.081</span><span style="background:rgb(236,226,217);color:#132f44">−0.026</span><span style="background:rgb(242,239,232);color:#132f44">−0.007</span></div></div></div>
+        <!-- END slopes -->
+      </div>
+      <div id="sizes" class="steps" role="group" aria-label="Measurement scale">
+        <button aria-pressed="true" data-key="views">Training views</button><button aria-pressed="false" data-key="full">Full resolution</button>
+      </div>
+      <p>Blue is positive and red is negative. Color saturates at an absolute slope of 0.25. The scale changes the spatial unit of each step on the grid.</p>
+    </figure>
+    <div class="measure">
+      <p>In the training views the mean center slope drops from 0.968 to 0.176 when the shared grid moves. Four nearest neighbors then average 0.218. These sensitivities are local to a particular input and set of weights. Signed averages can cancel.</p>
+      <!-- BEGIN details -->
+        <table class="data slopes"><caption>Mean slopes at the center and its four neighbors</caption>
+        <thead><tr>
+        <th scope="col">Shared</th><th scope="col">View<br>center</th><th scope="col">View<br>near</th><th scope="col">Full<br>center</th><th scope="col">Full<br>near</th>
+        </tr></thead><tbody>
+        <tr><th scope="row">0%</th><td>0.147</td><td>0.028</td><td>0.144</td><td>0.027</td></tr>
+        <tr><th scope="row">25%</th><td>0.462</td><td>0.021</td><td>0.459</td><td>0.021</td></tr>
+        <tr><th scope="row">50%</th><td>0.681</td><td>0.017</td><td>0.680</td><td>0.016</td></tr>
+        <tr><th scope="row">75%</th><td>0.844</td><td>0.013</td><td>0.845</td><td>0.011</td></tr>
+        <tr><th scope="row">100%</th><td>0.968</td><td>0.009</td><td>0.970</td><td>0.006</td></tr>
+        <tr><th scope="row">Shifted</th><td>0.176</td><td>0.218</td><td>0.109</td><td>0.219</td></tr>
+        </tbody></table>
+        <!-- END details -->
+      <p>We differentiate before clipping. The code checks the grouped computation against single-output backpropagation and a directional finite difference. A change in a derivative cannot establish that the network implements the predictor from the noise-only calculation.</p>
+    </div>
+  </section>
+
+  <section class="section" id="sources">
+    <div class="measure">
+      <h2>Study records and sources</h2>
+      <p>The <a href="https://github.com/101yang101/zero-shot-noise2noise/tree/main/experiments">reproduction guide</a> covers 144 benchmark fits, 24 paired ablations, six large prints and 108 experiments on details. Our <a href="https://github.com/101yang101/zero-shot-noise2noise/tree/main/data">measurement files</a> contain 282 final scores and 6,120 checkpoints. Run <code>python experiments/audit.py</code> in the repository to check the summaries using only the Python standard library.</p>
+      <p>The <a href="https://github.com/101yang101/zero-shot-noise2noise/blob/main/experiments/wave.ipynb">worked example</a> and <a href="https://github.com/101yang101/zero-shot-noise2noise/tree/main/experiments/weights">42 parameter sets</a> can reproduce the displayed print results without a new fit.</p>
+      <p>The <a href="index.html#lab">browser illustration</a> uses its own 16-channel network (2,819 parameters), 96 × 96 crop and 1,000 Adam updates at 0.002. A worker sees only an unclipped observation with independent noise at σ = 25. The residual display uses mid-gray for zero and twice the predicted amplitude. Its scores do not enter the tables above.</p>
+      <h3>Images</h3>
+      <p>The prints belong to Katsushika Hokusai’s <i>Thirty-six Views of Mount Fuji</i>, ca. 1830–32. The scans are public domain under <a href="https://www.metmuseum.org/hubs/open-access">The Met’s Open Access program</a>. The experiments address synthetic corruption of digital images.</p>
+      <ol class="sources" id="source-list"><li><a href="https://www.metmuseum.org/art/collection/search/45434"><i>Under the Wave off Kanagawa</i></a> (JP1847). H. O. Havemeyer Collection, Bequest of Mrs. H. O. Havemeyer, 1929.</li><li><a href="https://www.metmuseum.org/art/collection/search/55736"><i>South Wind, Clear Sky</i></a> (JP2960). Henry L. Phillips Collection, Bequest of Henry L. Phillips, 1939.</li><li><a href="https://www.metmuseum.org/art/collection/search/56242"><i>The Waterwheel at Onden</i></a> (JP2967). Henry L. Phillips Collection, Bequest of Henry L. Phillips, 1939.</li><li><a href="https://www.metmuseum.org/art/collection/search/55735"><i>Ejiri in Suruga Province</i></a> (JP2953). Henry L. Phillips Collection, Bequest of Henry L. Phillips, 1939.</li><li><a href="https://www.metmuseum.org/art/collection/search/55228"><i>Tago Bay near Ejiri on the Tōkaidō</i></a> (JP1288). Rogers Fund, 1922.</li><li><a href="https://www.metmuseum.org/art/collection/search/56727"><i>Kajikazawa in Kai Province</i></a> (JP2581). The Howard Mansfield Collection, Purchase, Rogers Fund, 1936.</li></ol>
+      <h3>References</h3>
+      <ol class="sources">
+        <li>Mansour and Heckel. <a href="https://arxiv.org/abs/2303.11253">Zero-Shot Noise2Noise: Efficient Image Denoising without any Data.</a> CVPR, 2023. <a href="https://cvpr.thecvf.com/media/cvpr-2023/Slides/21064_2QXyUGU.pdf">Conference slides</a>.</li>
+        <li>Lehtinen et al. <a href="https://proceedings.mlr.press/v80/lehtinen18a.html">Noise2Noise: Learning Image Restoration without Clean Data.</a> ICML, 2018.</li>
+        <li>Huang et al. <a href="https://arxiv.org/abs/2101.02824">Neighbor2Neighbor: Self-Supervised Denoising from Single Noisy Images.</a> CVPR, 2021.</li>
+        <li>Wang et al. <a href="https://doi.org/10.1109/TIP.2003.819861">Image Quality Assessment: From Error Visibility to Structural Similarity.</a> IEEE Transactions on Image Processing, 2004.</li>
+        <li><a href="https://r0k.us/graphics/kodak/">Kodak Lossless True Color Image Suite.</a> All 24 reference photographs are obtained separately from the original host.</li>
+      </ol>
+    </div>
+  </section>
+</main>
+<footer><a href="index.html">Return to the main article</a></footer>
+</body>
+</html>
