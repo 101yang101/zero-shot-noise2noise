@@ -24,6 +24,8 @@
   }
   const sweep=Story.animation(wipe,{
     minimum:.2,duration:8.8,
+    // Keep the first pass intact when one of the large plates arrives late.
+    ready:()=>wipe.classList.contains('ready'),
     paint(t){
       const v=63-42*ease((t-.54)/3.7)+20*ease((t-5.7)/2.8);
       updateCut(v);
@@ -64,6 +66,7 @@
           history.replaceState(null,'',url);
         }
         wipe.classList.add('ready');
+        Story.wake();
       };
       if(old&&!Story.paused&&!initial){
         const overlay=document.createElement('div');

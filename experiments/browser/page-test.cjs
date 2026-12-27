@@ -127,6 +127,7 @@ async function article(b){
   await position(p,'live-training',.73);
   await p.waitForTimeout(timings?6200:500);
   assert.ok(!await el('#live-training').getAttribute('data-result'));
+  await p.waitForFunction(()=>document.getElementById('count').textContent==='0 steps');
   assert.notEqual(await el('#live-training').getAttribute('data-state'),'running');
   await center(p,'live-training');
   await until(p,'live-training','running');

@@ -35,6 +35,8 @@ function png(photo,tag,width=side,height=side){
   trainer();
   await self.onmessage({data:{kind:'init',y,binaries:ZS_KERNEL,withScale:1}});
   if(result.error)throw Error(result.error);
+  // The approaching figure should show the actual untrained estimate.
+  png(result.frame,'initial');png(removed(y,result.frame),'initial-noise');
   // Lossless pairs of model outputs and signed residuals, with no interpolation.
   const points=[10,14,18,22,26,30,34,38,42,46,50,55,60,65,70,75,80,90,100,110,120,
                 130,140,150,160,180,200,220,240,260,300,340,380,430,500,600,700,800,900,1000];

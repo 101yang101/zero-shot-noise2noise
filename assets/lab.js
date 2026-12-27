@@ -24,6 +24,26 @@
     caption.textContent='Saved result of a 1,000-step browser fit on the wave.';
     state('still');
   }
+  async function prepare(){
+    // Before the figure enters, use the same initialization as the worker.
+    // Keep the completed still for reduced motion and script-free reading.
+    if(own||requested||Story.paused)return;
+    state('ready');
+    try{
+      const images=await Promise.all(['initial','initial-noise'].map(async name=>{
+        const photo=new Image();
+        photo.src='media/figures/live-'+name+'.png';
+        await photo.decode();return photo;
+      }));
+      if(phase!=='ready'||own||requested||Story.paused)return;
+      draw('live-in',y);
+      $('live-out').getContext('2d').drawImage(images[0],0,0);
+      $('live-residual').getContext('2d').drawImage(images[1],0,0);
+      track.style.transform='scaleX(0)';
+      frame.classList.add('started');$('count').textContent='0 steps';
+      caption.textContent='A 96 × 96 detail from the wave, with synthetic noise.';
+    }catch{ /* The worker produces the same images on its first pass. */ }
+  }
   function fail(){
     own=false;ref=unpack(PATCHES.sample.wave);y=photograph(ref);
     still();state('fallback');
@@ -122,9 +142,17 @@
       else if(phase==='running')step();
     },
     leave(){cancelAnimationFrame(paintId)},
-    restart(){if(phase==='held'){frozen=false;state('ready')}},
+    preview(paused){
+      if(paused&&phase==='ready'&&!own)still();
+      if(!paused&&phase==='still')prepare();
+    },
+    restart(){
+      if(phase==='held'){frozen=false;state('ready')}
+      else if(phase==='still')prepare();
+    },
     rest:still
   });
+  prepare();
   $('again').onclick=()=>{
     origin++;
     if(own){ref=unpack(PATCHES.sample.wave);own=false}
