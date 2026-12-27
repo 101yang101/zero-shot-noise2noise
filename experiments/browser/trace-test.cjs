@@ -84,10 +84,13 @@ async function check(browser,width) {
   // while following a link from the main article to the appendix and back.
   const target=new URL(url);target.search='?cell=12,11';target.hash='prediction';
   await page.goto(target.href,{waitUntil:'domcontentloaded',timeout:100000});
-  await page.waitForSelector('#clipping:visible');
+  await page.waitForSelector('#clipping:visible',{timeout:75000});
+  assert.equal(await page.locator('#prediction .stage picture').isVisible(),false);
   assert.equal(await page.locator('[data-pixel="restB"]').first().textContent(),'257.79');
   await page.locator('#detail-link').click();
-  await page.waitForSelector('#pixel-work');
+  // The static fallback contains the default coordinate. Never present that
+  // value as the selected example, even while deferred scripts are in flight.
+  await page.waitForSelector('#pixel-work:visible',{timeout:75000});
   assert.match(await page.locator('[data-k="cell"]').textContent(),/row 11, column 12/);
   assert.match(await page.locator('[data-k="eqB"]').textContent(),/257.79/);
   assert.match(await page.locator('[data-k="orderB"]').textContent(),/255.92/);
@@ -95,6 +98,17 @@ async function check(browser,width) {
   await page.waitForSelector('#consistency canvas.ready');
   assert.match(await page.locator('#consistency').getAttribute('aria-label'),/row 11, column 12/);
   assert.equal(await page.locator('[data-pixel="scaleB"]').textContent(),'255.92');
+  if(target.protocol!=='file:'){
+    const hit=page.locator('.hit-block');
+    await hit.press('ArrowUp');
+    await page.waitForFunction(()=>new URLSearchParams(location.search).get('cell')==='12,10');
+    await page.reload({waitUntil:'domcontentloaded',timeout:100000});
+    await page.waitForSelector('#pairing canvas.ready',{timeout:75000});
+    assert.match(await page.locator('#prediction').getAttribute('aria-label'),/row 10, column 12/);
+    await hit.press('Home');
+    await page.waitForFunction(()=>!new URLSearchParams(location.search).has('cell'));
+    assert.equal(await page.locator('[data-pixel="scaleB"]').textContent(),'161.58');
+  }
   assert.deepEqual(errors,[]);
   console.log(width+'px, '+read.moments+' frames. All 256 locations, both residuals, targets, scale paths and synchronized prose verified.');
   await page.close();

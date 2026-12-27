@@ -204,7 +204,21 @@
     function describe(id,alt){
       const art=document.getElementById(id);
       art.setAttribute('aria-label',alt);
+      // The offline stills depict the default block only. If images arrive
+      // late, show a precise description of the selected block meanwhile.
+      const other=x!==11||y!==7;
+      art.classList.toggle('other-cell',other);
       art.querySelector('picture img').alt=alt;
+      let note=art.querySelector('.cell-summary');
+      if(other&&!note){
+        note=document.createElement('p');note.className='cell-summary';
+        note.setAttribute('aria-hidden','true');art.querySelector('.stage').append(note);
+      }
+      if(note)note.textContent=alt;
+      if(other){
+        const movie=art.querySelector('video.on');
+        if(movie){movie.pause();movie.classList.remove('on')}
+      }
     }
     describe('pairing','At '+at+', the green values '+values[1]+' and '+values[2]+' average to '+a+' in A. The other diagonal, '+values[0]+' and '+values[3]+', gives '+b+' at the same position in B.');
     describe('prediction','At '+at+', restored A is '+v(info.a[2])+' against noisy B at '+labels.rawB+'. Restored B is '+labels.restB+' against noisy A at '+labels.rawA+'.');
@@ -222,7 +236,7 @@
     let scene,failed=false;
     function fallback(){
       failed=true;el.classList.add('still-figure');
-      if(!video||phone.matches||Story.paused||!scene.active)return;
+      if(!video||el.classList.contains('other-cell')||phone.matches||Story.paused||!scene.active)return;
       video.muted=true;
       if(!video.dataset.ready){
         for(const source of video.querySelectorAll('source'))source.src=source.dataset.src;
@@ -274,10 +288,22 @@
       });
     }).observe(stage);
     if(hit){
+      // Keep an explicit selection through reloads and the Back button.
+      // Wait for a drag to settle instead of changing history for every cell.
+      let pendingLink;
+      function remember(){
+        const url=new URL(location.href);
+        if(WaveArt.pointQuery(chosen))url.searchParams.set('cell',chosen.map(v=>v+1).join(','));
+        else url.searchParams.delete('cell');
+        if(url.href!==location.href)history.replaceState(history.state,'',url);
+      }
       const explain=(x,y)=>{
         if(!loaded)return;
         x=clamp(x,0,15);y=clamp(y,0,15);
         follow(x,y);
+        if(location.protocol==='http:'||location.protocol==='https:'){
+          clearTimeout(pendingLink);pendingLink=setTimeout(remember,180);
+        }
         scene.take(duration);
         paint(duration,true);
       };

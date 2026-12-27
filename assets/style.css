@@ -139,6 +139,14 @@ html:has(dialog[open]){overflow:hidden}
 .stage{position:relative;aspect-ratio:var(--ratio);isolation:isolate}
 .stage :is(img,video,canvas){width:100%;height:auto}
 .stage picture{display:block}
+/* Reserve the same space while resolving links to a nondefault wave block. */
+.pending-cell :is(#pixel-work,#pairing,#prediction,#consistency),.pending-cell #method p:has([data-pixel]){visibility:hidden}
+.art.other-cell .stage picture{visibility:hidden}
+.stage .cell-summary{display:none}
+.art.other-cell .stage:not(:has(canvas.ready)) .cell-summary{
+  position:absolute;inset:0 6%;display:grid;place-content:center;
+  margin:auto;max-width:49ch;text-align:center;color:var(--text);font:500 clamp(17px,2vw,22px)/1.55 var(--serif)
+}
 .js .stage :is(picture,video,canvas){position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .stage picture img{display:block;width:100%;height:100%;object-fit:contain}
 .stage video,.stage canvas{display:none}
@@ -495,6 +503,7 @@ html:not(.js) .fallback{display:block;height:auto}
  h2,h3,caption{break-after:avoid}
  tr,.stage,.live,.data-figure,.correlations,.benchmark,.gallery{break-inside:avoid}
  .js .stage video,.js .stage canvas{display:none}
+ .js .art.other-cell .stage canvas.ready{display:block}
  .incoming{opacity:1!important;transform:none!important}
 }
 /* Pair each sampling lattice with its measured lag matrix. */

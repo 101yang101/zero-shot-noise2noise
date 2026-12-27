@@ -15,7 +15,15 @@
   <link rel="canonical" href="https://101yang101.github.io/zero-shot-noise2noise/notes.html">
   <link rel="icon" href="assets/mark.svg">
   <link rel="stylesheet" href="assets/style.css">
-  <script>if(document.documentElement.classList)document.documentElement.classList.add('js')</script>
+  <script>
+    document.documentElement.classList.add('js');
+    // Keep the static example for offline readers, without flashing its numbers
+    // when a link asks for a different block and the data is still loading.
+    if (new URLSearchParams(location.search).has('cell')) {
+      document.documentElement.classList.add('pending-cell');
+      document.addEventListener('DOMContentLoaded', () => document.documentElement.classList.remove('pending-cell'), {once:true});
+    }
+  </script>
   <script defer src="data/study.js"></script>
   <script defer src="data/patches.js"></script>
   <script defer src="data/pixel-trace.js"></script>
