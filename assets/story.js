@@ -207,22 +207,32 @@
     if(matchMedia('(max-width: 680px) and (orientation: portrait)').matches){
       film.poster='media/poster-mobile.jpg';
     }
+    let wrongShape=false;
     function videoShape(){
-      if(film.videoWidth>0){
-        film.style.aspectRatio=film.videoWidth+'/'+film.videoHeight;
-        film.classList.toggle('upright',film.videoHeight>film.videoWidth);
+      if(!film.currentSrc)return;
+      // Both encodings of a given edit use the same frame proportions.
+      const portrait=/\/study-mobile\.(mp4|webm)(?:[?#]|$)/.test(film.currentSrc);
+      film.style.aspectRatio=portrait?'9 / 16':'16 / 9';
+      film.classList.toggle('upright',portrait);
+      // A decoder that letterboxes the portrait film into a wide surface
+      // makes the text unreadable. In that case draw the original frames.
+      const ratio=film.videoWidth/film.videoHeight;
+      wrongShape=film.videoHeight>0&&Math.abs(ratio/(portrait?9/16:16/9)-1)>.04;
+      if(wrongShape){
+        film.autoplay=false;
+        if(!film.paused){program=true;film.pause()}
+        if(job.active)drawInstead();
       }
     }
-    film.addEventListener('loadedmetadata',videoShape);videoShape();
     // A browser with no working video decoder can still read the very same
     // film. Draw directly from the measured plates, with no external services.
     let manual=false,program=false,drawn=false,loading=false,timer=0;
     async function drawInstead(){
-      if(drawn||loading||manual||!job.active||film.currentTime>.02||film.ended)return;
+      if(drawn||loading||manual||!job.active||(!wrongShape&&film.currentTime>.02)||film.ended)return;
       loading=true;
       try{
         const reel=await prepareFilm();
-        if(manual||!job.active||film.currentTime>.02)return;
+        if(manual||!job.active||(!wrongShape&&film.currentTime>.02))return;
         drawn=true;
         film.autoplay=false;film.pause();film.hidden=true;
         const canvas=$('#film-canvas'),box=$('#film-drawing'),reprise=$('#film-replay');
@@ -252,6 +262,7 @@
       enter(){
         if(manual||film.ended||drawn)return;
         clearTimeout(timer);
+        if(wrongShape){drawInstead();return}
         timer=setTimeout(drawInstead,location.protocol==='file:'?3000:8000);
         film.play().catch(()=>{if(job.active&&!manual)drawInstead()});
       },
@@ -261,6 +272,7 @@
       },
       rest(){film.autoplay=false;film.pause()}
     });
+    film.addEventListener('loadedmetadata',videoShape);videoShape();
     film.addEventListener('error',drawInstead);
     film.addEventListener('pause',()=>{
       if(program){program=false;return}
